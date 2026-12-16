@@ -119,6 +119,18 @@
       button(c, 'Not now', resume);
     }, resume);
   }
+  function lock(e, tried) {
+    const order = [];
+    show(c => {
+      c.append(el('h2', 'Records'), el('p', (tried ? 'A short, disappointed beep. The lights go out.\n\n' : 'The lanyard wakes the lock. Three buttons, three pictures.\n\n') + 'Scratched into the frame beside it: “In the order you meet them, coming in from the creek. I.V.”'));
+      const so = el('p', 'Pressed: nothing yet');
+      ['redcoat', 'stripe', 'goldie'].forEach(k => { const b = button(c, ITEMS[k].name, () => {
+        order.push(k); b.disabled = true; beep(400 + order.length * 120, 500 + order.length * 120, 0.1); so.textContent = 'Pressed: ' + order.map(o => ITEMS[o].name).join(', ');
+        if (order.length === 3) { if (colony.unlock(s, e.id, order)) { resume(); events(); } else { beep(200, 120, 0.3, 'square'); lock(e, true); } }
+      }); });
+      c.append(so); button(c, 'Step away', resume);
+    }, resume);
+  }
   function supper() {
     const ids = colony.home(s), plates = {}, left = k => Sim.has(s, k) - ids.filter(i => plates[i] === k).length;
     ids.forEach(i => { const k = s.people[i].likes; plates[i] = 'none'; if (left(k) > 0) plates[i] = k; });
@@ -146,7 +158,7 @@
   }
   function raid() {
     beep(90, 40, 1.2, 'sawtooth', 0.1);
-    show(c => { c.append(el('h1', 'Glass breaks'), keyed(el('p'), 'It is the middle of the night. They are in the garden. They are at both doors.\n\n[Space] shoves them back. Standing in the way holds them up.')); button(c, 'Get up', resume); }, resume);
+    show(c => { c.append(el('h1', 'Glass breaks'), keyed(el('p'), 'Yours is the only house on the road with its lights on, and people laughing in it. It was bound to be noticed.\n\nThey are in the garden. They are at both doors.\n\n[Space] shoves them back. Standing in the way holds them up.')); button(c, 'Get up', resume); }, resume);
   }
   function aftermath(e) {
     store.set(Sim.save(s));
@@ -159,7 +171,7 @@
   }
   function notebook() {
     const wrap = el('div', null, 'wide'), t = el('table'), head = el('tr'), plate = k => !k ? 'Not here yet' : k === 'none' ? 'Nothing' : ITEMS[k].many;
-    ['', 'Supper, night before', 'Supper, that night', ...Object.values(colony.HABITS), 'After the bite'].forEach(h => head.append(el('th', h))); t.append(head); wrap.append(t);
+    ['', 'Supper, night before', 'Supper, that night', ...Object.keys(colony.HABITS).map(h => colony.HABITS[h] + (s.out[h] ? ' (ruled out by the lab)' : '')), 'After the bite'].forEach(h => head.append(el('th', h))); t.append(head); wrap.append(t);
     colony.cases(s).forEach(i => {
       const fate = s.people[i].fate, row = el('tr', null, fate), own = colony.habitsOf(s, i);
       row.append(el('th', people[i].name), ...s.lastSuppers.map(m => el('td', plate(m[i]))), ...Object.keys(colony.HABITS).map(h => el('td', !s.facts[i] ? '?' : own.includes(h) ? 'Yes' : 'No')),
@@ -179,7 +191,7 @@
     const many = ITEMS[s.secret].many, safe = colony.cases(s).filter(i => s.people[i].fate === 'safe');
     show(c => {
       c.append(el('h1', 'It was the ' + many),
-        el('p', 'Under the lamp, the sickness comes up to the edge of the juice and stops.\n\nNot the tea. Not the water. You put ' + many + ' on ' + names(safe) + '’s plate without a thought, and it saved them. It will not last, either: two days, perhaps, and then they would need more.\n\nYou look up. Across the road, somebody in a white coat is standing quite still, facing the greenhouse.'),
+        el('p', 'Under the lamp, the sickness comes up to the edge of the juice and stops.\n\nNot the tea. Not the water. You put ' + many + ' on ' + names(safe) + '’s plate without a thought, and it saved them. Imre’s file has a gap in its last line. You write the name in.\n\nIt will not last: two suppers, and then they would need more.\n\nYou look up. Across the road, somebody in a white coat is standing quite still, facing the greenhouse.'),
         el('p', 'End of part one. Day ' + (40 + s.day) + '. People found: ' + colony.cases(s).length + ' of 4. Suppers: ' + s.meals.length + '. Wrong tests: ' + s.ruled.length + '. Notes read: ' + s.journal.length + '.'));
       button(c, 'Keep exploring', resume); button(c, 'Start over', fresh);
     }, resume);
@@ -200,7 +212,7 @@
     talk(e) { show(c => { c.append(el('h2', e.title), keyed(el('p'), e.text)); button(c, 'Close', resume); }, resume); },
     grab(e) { toast(e.text); beep(140, 90, 0.3, 'sawtooth', 0.07); },
     bitten(e) { toast(e.text); beep(200, 50, 0.5, 'sawtooth', 0.08); },
-    bed, supper, morning, raid, aftermath, bench: labBench,
+    bed, lock, supper, morning, raid, aftermath, bench: labBench,
     area(e) {
       if (!e.first) return;
       $('area').textContent = e.text; $('area').classList.add('on');
@@ -212,7 +224,7 @@
   };
   function events() { for (const e of s.events.splice(0)) if (on[e.type]) on[e.type](e); }
 
-  const ASK = { note: () => '[E] Read', stove: () => '[E] Cook and save', gate: t => Sim.has(s, t.needs) ? '[E] Use the ' + ITEMS[t.needs].name.toLowerCase() : '[E] Try the door', bench: () => s.powered ? '[E] Use the test bench' : Sim.has(s, 'battery') ? '[E] Connect the battery' : '[E] Look at the bench',
+  const ASK = { note: () => '[E] Read', stove: () => '[E] Cook and save', gate: t => Sim.has(s, t.needs) ? (t.needs === 'lanyard' ? '[E] Try the lock' : '[E] Use the ' + ITEMS[t.needs].name.toLowerCase()) : '[E] Try the door', bench: () => s.powered ? '[E] Use the test bench' : Sim.has(s, 'battery') ? '[E] Connect the battery' : '[E] Look at the bench',
     table: () => s.raid ? '' : '[E] Serve supper and end the day', person: t => '[E] Talk to ' + people[t.who].name, look: t => '[E] Look at the ' + t.look,
     mate: t => s.people[t.who].fate === 'turned' ? '[E] Look through ' + people[t.who].name + '’s things' : '[E] Talk to ' + people[t.who].name,
     bed: t => { const b = s.beds[t.id], n = colony.ripeIn(s, t); return !b ? '[E] Plant something' : n ? ITEMS[b.k].name + ': ripe in ' + n + (n > 1 ? ' nights' : ' night') : '[E] Pick ' + ITEMS[b.k].many; },

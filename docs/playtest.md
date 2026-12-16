@@ -11,7 +11,9 @@ Play once without reading the report; it has spoilers. Note the time when you st
 - [ ] The attack was tense, and I felt I could help.
 - [ ] I cared who turned.
 - [ ] I worked out the answer from the notebook, rather than guessing.
-- [ ] The Institute made me curious about the locked room.
+- [ ] The Institute gave me something to work out, not just somewhere to check an answer.
+- [ ] The records lock was a fair puzzle.
+- [ ] I was curious about the room that stays locked.
 
 **Afterwards**
 1. How long did it take?

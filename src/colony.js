@@ -5,7 +5,7 @@
     const { W, H, people } = map, DAY = 300, GROW = 2, YIELD = 3;
     const STRAINS = ['redcoat', 'goldie', 'stripe'], PLATES = [...STRAINS, 'beans'];
     const HABITS = { tea: 'Drank the sunleaf tea', barrel: 'Drank from the rain barrel', door: 'Slept by the back door' };
-    const TESTS = [...STRAINS, 'sunleaf', 'water'];
+    const TESTS = [...STRAINS, 'sunleaf'];
     const HAUNTS = [[50, 14], [62, 14], [30, 22], [60, 61], [82, 30]]; // where the one in the white coat wanders, a new place each day
     const GIFTS = [['mushroom', 1], ['can', 1], ['wood', 2], ['bandage', 1]];
     const mates = people.map(p => map.things.find(t => t.kind === 'mate' && t.who === p.id));
@@ -17,7 +17,7 @@
       Object.assign(s, {
         phase: 'grow', day: 1, clock: 0, order, secret: null, raid: null, powered: false, tested: 0, ruled: [],
         people: people.map(() => ({ home: false, fate: '', likes: null, chats: 0 })),
-        beds: {}, kinds: {}, planted: 0, meals: [], habits: null, facts: {}
+        beds: {}, kinds: {}, planted: 0, harvests: 0, fed: 0, lanyard: false, out: {}, meals: [], habits: null, facts: {}
       });
       if (!noInfected) s.z.push(zombie(90, ...HAUNTS[0], { coat: true }));
     }
@@ -39,7 +39,7 @@
       const left = ripeIn(s, t);
       if (left) return emit(s, 'say', { text: ITEMS[b.k].name + ', ripe in ' + left + (left > 1 ? ' nights.' : ' night.') });
       const n = YIELD + (s.people[0].home && s.people[0].fate !== 'turned' ? 1 : 0); // Abel knows tomatoes
-      give(s, b.k, n); delete s.beds[t.id];
+      give(s, b.k, n); delete s.beds[t.id]; s.harvests++;
       emit(s, 'got', { text: '+' + n + ' ' + ITEMS[b.k].name });
     }
 
@@ -56,7 +56,9 @@
       s.facts[t.who] = true;
       const own = habitsOf(s, t.who), said = own.length ? own.map(h => HABITS[h]).join('. ') + '.' : 'No tea, nothing from the rain barrel, and slept in the front room.';
       const lead = q.fate === 'turned' ? p.name + '\'s things are still by the bedroll. You work out what you can.' : q.fate === 'safe' ? '“It bit me. I keep waiting to feel it, and I never do. Why me?”' : '“They never got to me. You were in the way.”';
-      emit(s, 'talk', { title: q.fate === 'turned' ? p.name + '\'s things' : p.name, text: lead + '\n\n' + said + '\n\nWritten in your notebook. [J] opens it.' });
+      let found = '';
+      if (q.fate === 'safe' && !s.lanyard) { s.lanyard = true; give(s, 'lanyard', 1); found = '\n\n“There was one in a white coat by the garden. All night, just looking at the beds. It dropped this.”\n\nA staff lanyard. It says RECORDS.'; }
+      emit(s, 'talk', { title: q.fate === 'turned' ? p.name + '\'s things' : p.name, text: lead + '\n\n' + said + found + '\n\nWritten in your notebook. [J] opens it.' });
     }
 
     // What someone ate at the last two suppers. Protection lasts about that long.
@@ -78,9 +80,10 @@
       if (PLATES.some(k => ids.filter(i => plates[i] === k).length > has(s, k))) return false;
       ids.forEach(i => { served[i] = PLATES.includes(plates[i]) ? plates[i] : 'none'; if (served[i] !== 'none') give(s, served[i], -1); });
       s.meals.push({ day: s.day, plates: served });
-      const ready = s.phase === 'grow' && s.day >= 3 && ids.length >= 3;
+      s.fed = ids.length >= 3 && ids.every(i => served[i] !== 'none') ? s.fed + 1 : 0;
+      const ready = s.phase === 'grow' && s.harvests > 0 && s.fed >= 2; // they come for a house that is doing well
       let news = '';
-      if (ready && s.day >= 6 && !suspects(s, ids).length) { // same plates for everyone, night after night: they sort it out themselves
+      if (ready && s.fed >= 4 && !suspects(s, ids).length) { // same plates for everyone, night after night: they sort it out themselves
         ids.forEach((i, n) => { served[i] = STRAINS[n % 3]; });
         news = 'Nobody wanted the same plate again, so they opened the last jars and everyone had something different.';
       }
@@ -148,16 +151,16 @@
       s.clock = Math.min(DAY, s.clock + dt);
       if (!s.raid) return;
       const r = s.raid, ids = home(s); r.t += dt; Object.keys(r.held).forEach(i => { r.held[i] -= dt; });
-      if (r.t > 90) ids.forEach(i => { if (!r.bitten.includes(i)) r.bitten.push(i); });
+      if (r.t > 65) for (const i of ids) if (!suspects(s, r.bitten).length && !r.bitten.includes(i)) { r.bitten.push(i); emit(s, 'bitten', { text: people[i].name + ' has been bitten!' }); } // no more than the story needs
       if (ids.every(i => r.bitten.includes(i)) || (r.t > 45 && suspects(s, r.bitten).length)) aftermath(s);
     }
     function aftermath(s) {
       const bitten = s.raid.bitten.slice().sort(), can = suspects(s, bitten);
       s.secret = can[Math.floor(rnd(s) * can.length)];
-      const safe = ate(s, bitten, s.secret), lost = bitten.filter(i => !safe.includes(i)), end = a => a[a.length - 1];
+      const safe = ate(s, bitten, s.secret), lost = bitten.filter(i => !safe.includes(i));
       home(s).forEach(i => { s.people[i].fate = safe.includes(i) ? 'safe' : lost.includes(i) ? 'turned' : 'unbitten'; });
-      // False leads: each one is shared by someone who turned, or missing from someone who did not.
-      s.habits = { tea: [safe[0], lost[0]], barrel: [end(safe), end(lost)], door: [lost.length > 1 ? lost[0] : safe[0]] };
+      // False leads. At home, tea and water fit as well as the tomato does; the Institute's records rule those two out.
+      s.habits = { tea: safe.slice(), barrel: lost.slice(), door: [lost.length > 1 ? lost[0] : safe[0]] };
       s.z = s.z.filter(z => !z.raid);
       const roam = [[30, 42], [34, 36], [5, 36], [30, 31]];
       lost.forEach((i, n) => s.z.push(zombie(200 + i, ...roam[n], { who: i })));
@@ -174,17 +177,23 @@
       }
       if (s.phase === 'grow') return emit(s, 'say', { text: 'It tests whether something protects against the sickness. You have nothing to test yet.' });
       if (s.phase === 'solved') return emit(s, 'say', { text: 'The slide is still under the lamp: ' + ITEMS[s.secret].name + '.' });
+      if (!has(s, 'slides')) { s.tried.slides = true; return emit(s, 'say', { text: 'The slide tray is empty. A label says: KEPT IN RECORDS.' }); }
       emit(s, 'bench', {});
     }
     function test(s, k) {
-      if (s.phase !== 'mystery' || !s.powered || s.tested === s.day || !TESTS.includes(k) || !has(s, k)) return false;
+      if (s.phase !== 'mystery' || !s.powered || !has(s, 'slides') || s.tested === s.day || !TESTS.includes(k) || !has(s, k)) return false;
       give(s, k, -1);
       if (k === s.secret) { s.phase = 'solved'; s.won = true; s.z.forEach(z => { if (z.coat) Object.assign(z, { x: 62.5, y: 14.5, hx: 62.5, hy: 14.5, tx: 62.5, ty: 14.5, dx: 1, dy: 0, mode: 'wander', t: 5 }); }); emit(s, 'discovery', {}); }
       else { s.tested = s.day; if (!s.ruled.includes(k)) s.ruled.push(k); emit(s, 'tested', { text: ITEMS[k].name + ': no effect. The bench needs the night to clear.' }); }
       return true;
     }
 
+    function unlock(s, id, order) {
+      if (map.things[id].needs !== 'lanyard' || !has(s, 'lanyard') || order.join() !== map.lock.join()) return false;
+      s.done[id] = true; emit(s, 'open', { text: 'Three green lights. The records room opens.' }); return true;
+    }
+
     const cases = s => people.map(p => p.id).filter(i => s.people[i].home && (!s.habits || s.people[i].fate)); // everyone who was there that night
-    return { DAY, STRAINS, PLATES, HABITS, TESTS, setup, home, plant, tend, ripeIn, meet, visit, habitsOf, recent, ate, suspects, supper, step, stepRaider, bench, test, cases, mates };
+    return { DAY, STRAINS, PLATES, HABITS, TESTS, setup, home, plant, tend, ripeIn, meet, visit, habitsOf, recent, ate, suspects, supper, unlock, step, stepRaider, bench, test, cases, mates };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -61,6 +61,7 @@
     building('Greenhouse', 64, 8, 9, 11, T.DIRT, [[64, 14]], 'glass');
     building('Halden Institute', 72, 5, 23, 18, T.LAB, [[82, 22], [83, 22], [72, 13]], '#59636b');
     for (let y = 6; y < 22; y++) { set(79, y, T.WALL); set(87, y, T.WALL); }
+    for (let x = 73; x < 79; x++) set(x, 10, T.WALL); set(76, 10, T.LAB); // records room
     set(79, 13, T.LAB); set(79, 18, T.LAB); set(87, 9, T.LAB);
     ring(64, 55, 15, 15, T.HEDGE); // orchard
     [[64, 61], [64, 62], [78, 60], [71, 55], [70, 69]].forEach(([x, y]) => set(x, y, T.GRASS));
@@ -82,9 +83,9 @@
     const box = (look, x, y, loot) => add('box', x, y, { look, loot });
     const note = (x, y, title, text) => add('note', x, y, { title, text });
 
-    plant('redcoat', [[38, 6], [40, 6], [42, 6], [38, 9], [40, 9], [70, 16]]);
-    plant('goldie', [[39, 20], [42, 20], [45, 20], [70, 10]]);
-    plant('stripe', [[66, 10], [66, 12], [66, 16], [68, 16]]);
+    plant('redcoat', [[38, 6], [40, 6], [42, 6], [38, 9], [40, 9], [70, 10], [70, 16]]);
+    plant('goldie', [[39, 20], [42, 20], [45, 20], [68, 10], [68, 16]]);
+    plant('stripe', [[66, 10], [66, 12], [66, 16]]);
     plant('sunleaf', [[47, 6], [49, 6], [49, 9], [27, 31], [75, 33], [67, 34]]);
     plant('mushroom', [[8, 58], [11, 69], [20, 57], [22, 67], [7, 65], [53, 44], [90, 60], [88, 69]]);
     plant('frostberry', [[20, 18], [52, 20], [53, 66], [88, 33], [74, 51]]);
@@ -119,7 +120,7 @@
     box('crate', 94, 42, { crowbar: 1 });
     box('crate', 88, 50, { wood: 3, can: 2 });
     box('shelf', 94, 47, { beans: 2, water: 1 });
-    box('cupboard', 74, 7, { bandage: 1, water: 1 });
+    box('cupboard', 74, 7, { slides: 1, bandage: 1 });
     box('cupboard', 85, 20, { can: 1, bandage: 1 });
 
     note(12, 28, 'Note on your own table', 'Day 41. Cupboards nearly bare, and it is too quiet to think. There must be other people. I saw smoke at the allotments up the north path, and somebody small on the climbing frame in the playground.\n\nThere is room here. There are six good beds in the garden.\n\nWalk, don\'t run. They hear running.');
@@ -127,10 +128,14 @@
     note(45, 49, 'Letter under a door', 'Imre, if you get this: we could not stay in the building. The front is boarded and I have the only pass. We are camping in the south-west woods until the roads clear.\n\nPlease don\'t go back for the plants.');
     note(68, 46, 'Clinic whiteboard', 'INTAKE STOPPED.\nBitten at night, turned by morning. Patients go quiet, then restless, then they wander. Not one has died of it.\nThey are still warm. They are still in there.');
     note(89, 42, 'Depot job sheet', 'Boarded up the Institute\'s front entrance, top of the east road. Left the crowbar in the crate by the back wall in case they change their minds.');
-    note(68, 12, 'Greenhouse tag', 'REDCOAT. GOLDIE. STRIPELING.\nSame soil, same water, same light. Write down who takes what. I.V.');
-    note(76, 10, 'Staff photo', 'Eleven people squinting in the sun outside the front doors. At the end of the row, one in a white coat is looking at a watering can and not at the camera.\n\nOn the back: Imre V., plants.');
+    note(68, 12, 'Greenhouse tag', 'Three rows, three kinds. Same soil, same water, same light.\n\nTell me which row you picked from. It matters. I.V.');
+    note(74, 12, 'Staff photo', 'Eleven people squinting in the sun outside the front doors. At the end of the row, one in a white coat is looking at a watering can and not at the camera.\n\nOn the back: Imre V., plants.');
     note(39, 46, 'Garage reminder', 'Pulled the good battery before the others could strip it. It is in the boot of the car in the south car park, top row. The Institute has a bench that would run off it.');
     note(83, 8, 'Torn lab diary', 'Three of us were bitten on the same shift. By morning two had turned. The third made coffee.\n\nSame room, same night. I have asked everybody and nobody can tell me what was different.');
+    const file = (x, y, title, rules, text) => add('note', x, y, { title, text, rules });
+    file(77, 7, 'File: sunleaf tea', 'tea', 'Nine of the staff on sunleaf tea, every day for a month. Four of them bitten since.\n\nFour turned. It is good for a headache. I.V.');
+    file(78, 9, 'File: water', 'barrel', 'Rain barrel against mains. Half the building on each. The bitten turned at the same rate either way.\n\nIt is only water. It neither helps nor harms. I.V.');
+    file(75, 9, 'File: the canteen', 'plate', 'Everyone who was bitten and stayed well had eaten canteen supper that night or the night before. Everyone who turned had missed both.\n\nSo it is on the plate, and it lasts about two suppers. But the canteen puts all three kinds in one pot, and I cannot pull them apart again.\n\nI need people who ate them separately. It is the ______ tomato. I.V.');
     add('bench', 81, 10, {});
     add('look', 85, 14, { look: 'press', text: 'A juice press, rinsed and left to dry. An odd thing to find in a lab.' });
     add('table', 14, 27, {});
@@ -154,6 +159,7 @@
 
     add('gate', 82, 22, { needs: 'crowbar', tiles: [[82, 22], [83, 22]], text: 'The front doors are boarded shut. Something to pry with would do it.' });
     add('gate', 87, 9, { needs: 'hand', hides: { x: 88, y: 6, w: 6, h: 16 }, tiles: [[87, 9]], text: 'A palm reader, still lit. IMRE V. ONLY. It wants a warm hand, and somebody awake behind it.' });
+    add('gate', 76, 10, { needs: 'lanyard', hides: { x: 73, y: 6, w: 6, h: 4 }, tiles: [[76, 10]], text: 'RECORDS. A lock with three buttons, each a little picture of a tomato. It is asleep. It wants a staff lanyard.' });
     add('gate', 72, 13, { needs: 'keycard', tiles: [[72, 13]], text: 'A heavy door with a dead-looking card reader. One green light.' });
 
     things.forEach(t => { if (get(t.x, t.y) === T.TREE) set(t.x, t.y, T.GRASS); });
@@ -168,7 +174,8 @@
     });
 
     // Furniture: solid, only for looks. [look, x, y, width, height]
-    const props = [['table', 12, 28, 1, 1], ['bed', 9, 30, 2, 1], ['sofa', 40, 29, 2, 1], ['table', 42, 26, 1, 1], ['aisle', 13, 47, 3, 1], ['aisle', 18, 42, 3, 1],
+    const lock = ['stripe', 'goldie', 'redcoat']; // the greenhouse rows, from the creek door inward
+    const props = [['desk', 76, 6, 2, 1], ['table', 12, 28, 1, 1], ['bed', 9, 30, 2, 1], ['sofa', 40, 29, 2, 1], ['table', 42, 26, 1, 1], ['aisle', 13, 47, 3, 1], ['aisle', 18, 42, 3, 1],
       ['bed', 37, 44, 2, 1], ['table', 39, 46, 1, 1], ['sofa', 43, 48, 2, 1], ['bed', 70, 43, 2, 1], ['bed', 70, 45, 2, 1], ['pallet', 88, 46, 2, 1], ['pallet', 92, 48, 2, 1],
       ['desk', 75, 16, 2, 1], ['desk', 81, 14, 2, 1], ['desk', 83, 18, 2, 1], ['desk', 89, 17, 2, 1], ['desk', 90, 7, 2, 1]
     ].map(([look, x, y, w, h]) => ({ look, x, y, w, h }));
@@ -189,7 +196,7 @@
     const infected = [[8, 15], [19, 14], [40, 27], [12, 45], [20, 43], [17, 48], [28, 46], [42, 46], [21, 60], [40, 64], [46, 62], [49, 69],
       [52, 36], [68, 43], [73, 42], [75, 36], [82, 40], [90, 45], [91, 49], [78, 29], [87, 27], [70, 65], [84, 62], [83, 12], [75, 19]];
 
-    return { W, H, T, tiles, get, buildings, things, solids, props, signs, people, wide, areas, infected, start: { x: 13.5, y: 29.5 },
+    return { W, H, T, tiles, get, buildings, things, solids, props, signs, people, wide, lock, areas, infected, start: { x: 13.5, y: 29.5 },
       solidTile, opaqueTile, hash };
   }
   root.World = { build, T, W, H };

@@ -195,7 +195,7 @@
     t.tiles.forEach(([a, b]) => {
       const X = a * S, Y = b * S;
       if (t.needs === 'crowbar') { box(g, X, Y, S, S, '#3e2f22'); [[7, 31], [31, 7], [19, 21]].forEach(([p, q], i) => { line(g, X + 3, Y + p + 2, X + 37, Y + q + 2, 9, '#0005'); line(g, X + 3, Y + p, X + 37, Y + q, 9, ['#a27a48', '#b98f5e', '#93693c'][i]); dot(g, X + 5, Y + p, 1.6, '#444'); dot(g, X + 35, Y + q, 1.6, '#444'); }); }
-      else { const on = t.needs !== 'battery'; box(g, X, Y, S, S, '#4c5a5e'); box(g, X + 4, Y + 3, S - 8, S - 6, '#73858a', 3); line(g, X + 20, Y + 4, X + 20, Y + 36, 2, '#3f4b4f'); dot(g, X + 10, Y + 20, 8, on ? '#65e08a33' : '#d0483a33'); dot(g, X + 10, Y + 20, 3.5, on ? '#7df0a0' : '#d0483a'); }
+      else { const on = t.needs !== 'battery'; box(g, X, Y, S, S, '#4c5a5e'); box(g, X + 4, Y + 3, S - 8, S - 6, '#73858a', 3); line(g, X + 20, Y + 4, X + 20, Y + 36, 2, '#3f4b4f'); dot(g, X + 10, Y + 20, 8, on ? '#65e08a33' : '#d0483a33'); dot(g, X + 10, Y + 20, 3.5, on ? '#7df0a0' : '#d0483a'); if (t.needs === 'lanyard') map.lock.slice().sort().forEach((k, i) => { dot(g, X + 28, Y + 10 + i * 10, 4, FRUIT[k][0]); dot(g, X + 27, Y + 9 + i * 10, 2, FRUIT[k][1]); }); }
     });
   }
 
@@ -351,7 +351,7 @@
       if (inside || b.x * S > cx + vw || b.y * S > cy + vh || (b.x + b.w) * S < cx || (b.y + b.h) * S < cy) return;
       roof(b); b.doors.forEach(([x, y]) => doorway(b, x, y));
     });
-    map.things.forEach(t => { if (t.kind === 'gate' && !s.done[t.id] && on(t.x, t.y, 90)) { const under = t.needs === 'hand' && !(p.x > 72 && p.x < 95 && p.y > 5 && p.y < 23); if (!under) gate(t); } });
+    map.things.forEach(t => { if (t.kind === 'gate' && !s.done[t.id] && on(t.x, t.y, 90)) { const under = (t.needs === 'hand' || t.needs === 'lanyard') && !(p.x > 72 && p.x < 95 && p.y > 5 && p.y < 23); if (!under) gate(t); } });
     map.signs.forEach(b => { if (on(b.x, b.y, 130)) sign(b); });
 
     g.setTransform(r, 0, 0, r, 0, 0); light(s, now, w, h, cx, cy, vw, vh);

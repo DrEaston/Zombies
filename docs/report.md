@@ -9,20 +9,22 @@ Plain HTML, canvas and JavaScript, with no libraries or build step, so it opens 
 ## The story so far
 
 1. Bring up to four people home, grow three kinds of tomato, and serve supper each night.
-2. From the third night, with three people home, the house is attacked. Some of the bitten turn. Some do not.
-3. A notebook compares what everyone ate, drank and where they slept. One kind of tomato explains it.
-4. The test bench at the Halden Institute confirms it. A wrong guess costs a night.
+2. Once three people live there, the garden has given a harvest, and everyone has been fed two nights running, the house is attacked. Some of the bitten turn. Some do not.
+3. At home, a notebook compares what everyone ate, drank and where they slept. Three explanations fit: a tomato, the tea, the rain barrel.
+4. Someone who was spared found a lanyard in the garden. It wakes the lock on the Institute's records room; the order of the greenhouse rows opens it.
+5. The files show how far the lab got. They rule out tea and water, and say it was something on the plate that lasts two suppers. They could not tell which tomato, because the canteen mixed them.
+6. The test bench confirms the answer. A wrong guess costs a night.
 
 Someone in a white coat wanders the map from the start. The game never points them out. A sealed room at the Institute opens only to that person's hand. Both are for part two.
 
 ## How the mystery stays fair
 
-The protective tomato is not fixed. The game picks it at the attack, from the kinds that separate the safe from the turned in what the player actually served. So the player's own choices cause it, it changes between games, and nobody can look it up. If everyone always eats the same thing, the household swaps plates so there is something to compare. The false leads (tea, rain barrel, sleeping by the door) are always contradicted by someone.
+The protective tomato is not fixed. The game picks it at the attack, from the kinds that separate the safe from the turned in what the player actually served. So the player's own choices cause it, it changes between games, and nobody can look it up. If everyone always eats the same thing, the household swaps plates so there is something to compare. The tea and the rain barrel always fit too, until the lab's files rule them out.
 
 ## What was checked
 
-- The tests in `tests/index.html` cover the rules, and play 400 different households to check that the notebook fits exactly one answer.
-- A scripted player went from the first morning to the ending in a browser with key presses and buttons. It died once on the way and carried on from the save.
+- The tests in `tests/index.html` cover the rules, and play 400 different households to check that the notebook leaves three ideas at home and exactly one after the lab.
+- A scripted player went from the first morning to the ending in a browser with key presses and buttons. An earlier run died once and carried on from the save.
 - **No person has played part one yet.** Whether it is fun, fair or the right length is unknown.
 
 ## Known limits
@@ -30,12 +32,13 @@ The protective tomato is not fixed. The game picks it at the attack, from the ki
 - Keyboard and desktop only.
 - People stay in the house; they do not work in the garden or walk around.
 - People who turn cannot be brought back yet. That is part two.
+- The files can be skipped: once the slide tray is found, a lucky guess at the bench still works.
 - The infected steer simply and can get caught on corners.
 - Art is drawn in code and sound is simple beeps; no music.
 
 ## Open questions
 
-1. Is three days long enough to care about anyone?
+1. Is the time before the attack long enough to care about anyone?
 2. Does choosing suppers feel like a real decision?
 3. Is the notebook too easy, or too much like homework?
 4. The player is only ever scratched, never bitten. Should that mean something later?

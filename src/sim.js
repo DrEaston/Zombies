@@ -32,6 +32,8 @@
     tea: { name: 'Sunleaf tea', health: 45, tip: 'Heals a lot' },
     crowbar: { name: 'Crowbar', tool: true, tip: 'Pries boards off' },
     keycard: { name: 'Institute pass', tool: true, tip: 'Opens a card door' },
+    lanyard: { name: 'Staff lanyard', tool: true, tip: 'It says RECORDS' },
+    slides: { name: 'Slide tray', tool: true, tip: 'For the test bench' },
     battery: { name: 'Car battery', tool: true, tip: 'Heavy, but still charged' }
   };
   const RECIPES = [
@@ -128,7 +130,7 @@
       if (KINDS.includes(t.item)) s.kinds[t.item] = true;
       emit(s, 'got', { text: '+' + n + ' ' + ITEMS[t.item].name });
     } else if (t.kind === 'note') {
-      if (!s.done[t.id]) { s.done[t.id] = true; s.journal.push(t.id); }
+      if (!s.done[t.id]) { s.done[t.id] = true; s.journal.push(t.id); if (t.rules) s.out[t.rules] = true; }
       emit(s, 'note', { title: t.title, text: t.text });
     } else if (s.raid && t.kind !== 'mate') emit(s, 'say', { text: 'Not now!' });
     else if (t.kind === 'stove') emit(s, 'stove', {});
@@ -139,7 +141,8 @@
     else if (t.kind === 'look') emit(s, 'say', { text: t.text });
     else if (t.kind === 'bench') colony.bench(s);
     else if (t.kind === 'gate') {
-      if (has(s, t.needs)) { s.done[t.id] = true; emit(s, 'open', { text: { crowbar: 'The boards come away.', keycard: 'The reader blinks green.' }[t.needs] }); if (t.needs === 'crowbar') s.noise = { x: s.p.x, y: s.p.y, r: 8, t: 1 }; }
+      if (t.needs === 'lanyard' && has(s, 'lanyard')) emit(s, 'lock', { id: t.id });
+      else if (has(s, t.needs)) { s.done[t.id] = true; emit(s, 'open', { text: { crowbar: 'The boards come away.', keycard: 'The reader blinks green.' }[t.needs] }); if (t.needs === 'crowbar') s.noise = { x: s.p.x, y: s.p.y, r: 8, t: 1 }; }
       else { s.tried[t.id] = true; emit(s, 'say', { text: t.text }); }
     }
   }
@@ -177,7 +180,7 @@
     for (const z of s.z) {
       const d = dist(p.x, p.y, z.x, z.y);
       if (d > TUNE.shoveRange || !sees(s, p.x, p.y, z.x, z.y)) continue;
-      z.stun = z.raid ? TUNE.raidStun : TUNE.stun; z.grab = 0;
+      z.stun = z.raid ? Math.max(1.5, TUNE.raidStun - s.raid.t / 8) : TUNE.stun; z.grab = 0;
       const ux = (z.x - p.x) / (d || 1), uy = (z.y - p.y) / (d || 1);
       for (let i = 0; i < 6; i++) move(s, z, ux * 0.2, uy * 0.2, TUNE.radius);
     }
@@ -298,7 +301,7 @@
   }
 
   // The goals for this part of the story, in a sensible order. Nothing is locked behind them except the story itself.
-  const ownBox = map.things.find(t => t.kind === 'box'), outer = gates.filter(t => t.needs !== 'hand');
+  const ownBox = map.things.find(t => t.kind === 'box'), outer = gates.filter(t => t.needs === 'crowbar' || t.needs === 'keycard'), records = gates.find(t => t.needs === 'lanyard');
   const WHERE = ['There is smoke at the allotments: right along the road, then up.', 'Somebody small is on the climbing frame, north of your house.', 'Someone is stuck in the Brick house, south of the road.', 'There is a light in the Clinic, across the creek.'];
   function goals(s) {
     const inside = outer.some(t => s.done[t.id]), got = outer.filter(t => has(s, t.needs)), locked = outer.filter(t => s.tried[t.id]);
@@ -309,19 +312,22 @@
       const n = s.people.filter(q => q.home).length, kinds = Object.keys(s.kinds).length, missing = KINDS.filter(k => !s.kinds[k]);
       return [
         { text: 'Search your house for supplies', done: !!s.done[ownBox.id], hint: 'Hold [E] next to the cupboard in the corner.' },
-        { text: 'Bring people home (' + n + '/4)', done: n >= 4, hint: WHERE.find((w, i) => !s.people[i].home) || 'Everyone is home.' },
+        { text: 'Bring at least three people home (' + n + ')', done: n >= 3, hint: WHERE.find((w, i) => !s.people[i].home) || 'Everyone is home.' },
         { text: 'Find three kinds of tomato (' + kinds + '/3)', done: kinds >= 3, hint: { redcoat: 'Redcoats grow at the allotments.', goldie: 'Goldies grow behind the Blue house.', stripe: 'Stripelings grow in the greenhouse across the footbridge.' }[missing[0]] || 'You have all three.' },
-        { text: 'Plant your garden (' + Math.min(3, s.planted) + '/3 beds)', done: s.planted >= 3, hint: 'Press [E] at an empty bed beside your house. One tomato grows into several.' },
-        { text: 'Share three suppers (' + Math.min(3, s.meals.length) + '/3)', done: s.meals.length >= 3, hint: 'Press [E] at your table to serve supper and end the day. People help you more when they get what they like.' },
+        { text: 'Pick your first harvest', done: s.harvests > 0, hint: Object.keys(s.beds).length ? 'Your beds are ripe two nights after planting. Supper at your table ends the day.' : 'Press [E] at an empty bed beside your house to plant a tomato. It grows into several.' },
+        { text: 'Feed three or more people, two nights running (' + Math.min(2, s.fed) + '/2)', done: s.fed >= 2, hint: 'Press [E] at your table. Everyone needs something on their plate, and they help more when they get a favorite.' },
         enter
       ];
     }
+    const read = ['tea', 'barrel', 'plate'].filter(k => s.out[k]).length, open = s.done[records.id];
     const all = colony.cases(s), known = all.filter(i => s.facts[i]).length;
     return [
       { text: 'Ask around at home (' + known + '/' + all.length + ')', done: known === all.length, hint: 'Talk to whoever is left, and look through the others\' things.' },
       enter,
+      { text: 'Open the records room', done: !!open, hint: has(s, 'lanyard') ? 'It is at the west end of the Institute. The lock wants three tomatoes in order, and there is a note beside it.' : 'Somebody at home may have seen something. Talk to whoever was spared.' },
+      { text: 'Read what the lab had worked out (' + read + '/3)', done: read >= 3, hint: 'There are three files in the records room. Take the slide tray too.' },
       { text: 'Get power to the test bench', done: s.powered, hint: has(s, 'battery') ? 'Connect your car battery to the bench in the Institute\'s front room.' : 'The bench is in the Institute\'s front room. It would run off a car battery.' },
-      { text: 'Work out what kept them safe, and test it', done: s.phase === 'solved', hint: s.tested === s.day ? 'That was not it. Check your notebook [J], and sleep before the next test.' : '[J] opens your notebook. Find what every safe person shares and nobody who turned does.' }
+      { text: 'Work out what kept them safe, and test it', done: s.phase === 'solved', hint: !has(s, 'slides') ? 'The bench needs its slide tray, from the cupboard in the records room.' : s.tested === s.day ? 'That was not it. Check your notebook [J], and sleep before the next test.' : '[J] opens your notebook. The files ruled some ideas out. What is left?' }
     ];
   }
 
@@ -330,6 +336,7 @@
     const s = JSON.parse(text);
     if (!s || !s.p || !s.z || !s.bag || !s.people) throw new Error('bad save');
     s.events = []; s.over = false;
+    s.out = s.out || {}; s.fed = s.fed || 0; s.harvests = s.harvests || 0; // saves from before the records room
     s.p.health = Math.max(50, s.p.health); s.p.hunger = Math.max(40, s.p.hunger);
     return s;
   }
