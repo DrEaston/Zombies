@@ -43,7 +43,7 @@ After trying it, Curtis found it hard to do anything without being attacked, and
 - People who turn cannot be brought back yet. That is part two.
 - The files can be skipped: once the slide tray is found, a lucky guess at the bench still works.
 - The infected steer simply and can get caught on corners.
-- Art is drawn in code and sound is simple beeps; no music.
+- Art is drawn in code and sound is simple beeps; no music. The view is tilted: buildings, trees and people have height, and shadows turn and fade as the day passes. Real artwork and a game engine can come later; only `src/draw.js` would need replacing.
 
 ## Open questions
 

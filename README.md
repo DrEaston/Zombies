@@ -1,6 +1,6 @@
 # Zombie Game (working title)
 
-A small, original top-down survival prototype. Find survivors in a ruined neighborhood, grow food for them, get through the night they come for you, and work out why some people were spared.
+A small, original tilted-view survival prototype. Find survivors in a ruined neighborhood, grow food for them, get through the night they come for you, and work out why some people were spared.
 
 ## Play
 
