@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const W = 100, H = 76;
-  const T = { GRASS: 0, ROAD: 1, PATH: 2, DIRT: 3, WATER: 4, BRIDGE: 5, FLOOR: 6, LAB: 7, TALL: 8,
+  const T = { GRASS: 0, ROAD: 1, PATH: 2, DIRT: 3, WATER: 4, BRIDGE: 5, FLOOR: 6, LAB: 7, TALL: 8, PAVE: 9,
     WALL: 20, FENCE: 21, TREE: 22, RUBBLE: 23, HEDGE: 24 };
   const solidTile = t => t >= 20 || t === T.WATER;
   const opaqueTile = t => t === T.WALL || t === T.TREE || t === T.HEDGE;
@@ -147,7 +147,7 @@
         chat: ['“Put one good tomato in the ground and it pays you back. Two nights, with this weather.”', '“There is a kind behind the Blue house, yellow as butter. And the Institute took cuttings of everything.”'] },
       { name: 'June', at: [13, 9], bunk: [17, 30], coat: ['#c2566b', '#94394d'], hair: '#2b2c30', gift: ' made something noisy.',
         hello: '“They can\'t climb. I worked that out on day two. Is there food at yours? I can make things that rattle.”',
-        chat: ['“There is one in a white coat that just walks about. It never hurries. It looks at gardens.”', '“If you throw a can, throw it somewhere you don\'t want to be.”'] },
+        chat: ['“There is one in a white coat that just walks about. It never hurries. It looks at gardens.”', '“If you throw a can, throw it somewhere you don\'t want to be.”', '“I painted eight stones and hid them this side of the creek, so nobody gets lost. Some are hard.”'] },
       { name: 'Teo', at: [45, 46], bunk: [11, 31], coat: ['#4f6f9c', '#385274'], hair: '#4a2f20', gift: ' split some firewood.',
         hello: '“Don\'t shout. They are in the next room and they have been very patient with me. If you know a way out, I can mend whatever you have got.”',
         chat: ['“I left a good battery in a car down at the south car park. Top row. It will scream when you pull it, so have a way out, or a can to throw.”', '“The depot lads boarded up the Institute. The crowbar will still be there. Nobody ever puts a crowbar back.”'] },
@@ -161,6 +161,8 @@
     add('gate', 87, 9, { needs: 'hand', hides: { x: 88, y: 6, w: 6, h: 16 }, tiles: [[87, 9]], text: 'A palm reader, still lit. IMRE V. ONLY. It wants a warm hand, and somebody awake behind it.' });
     add('gate', 76, 10, { needs: 'lanyard', hides: { x: 73, y: 6, w: 6, h: 4 }, tiles: [[76, 10]], text: 'RECORDS. A lock with three buttons, each a little picture of a tomato. It is asleep. It wants a staff lanyard.' });
     add('gate', 72, 13, { needs: 'keycard', tiles: [[72, 13]], text: 'A heavy door with a dead-looking card reader. One green light.' });
+
+    const { scenery, areas: west } = root.West({ T, get, set, rect, ring, building, add, box, note });
 
     things.forEach(t => { if (get(t.x, t.y) === T.TREE) set(t.x, t.y, T.GRASS); });
 
@@ -181,11 +183,13 @@
     ].map(([look, x, y, w, h]) => ({ look, x, y, w, h }));
     props.forEach(p => { for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) solids.add((p.y + j) * W + p.x + i); });
 
+    scenery.forEach(p => { if (p.solid) for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) solids.add((p.y + j) * W + p.x + i); });
+
     const signs = [[26, 33, ['Allotments ↑', 'Car park ↓']], [18, 38, ['Corner market ↓']], [34, 16, ['Allotments ↑', 'Footbridge →']], [54, 39, ['BRIDGE OUT', 'Crossings ↑ ↓']],
       [33, 58, ['Orchard →', 'Woods ←']], [79, 34, ['Institute ↑', '← Clinic   Depot →', 'Orchard ↓']]].map(([x, y, lines]) => ({ x, y, lines }));
     signs.forEach(s => { if (get(s.x, s.y) === T.TREE) set(s.x, s.y, T.GRASS); });
 
-    const areas = [
+    const areas = [...west,
       ['Your house', 8, 24, 11, 9], ['The allotments', 36, 4, 17, 8], ['Playground', 6, 6, 16, 11],
       ['Blue house', 37, 23, 12, 9], ['Corner market', 7, 40, 17, 10], ['Brick house', 35, 42, 13, 9],
       ['South-west woods', 2, 53, 25, 21], ['Car park', 34, 59, 18, 12], ['Clinic', 65, 39, 13, 9],
@@ -196,7 +200,7 @@
     const infected = [[8, 15], [40, 27], [20, 43], [17, 48], [42, 46], [21, 60], [40, 64], [46, 62],
       [68, 43], [73, 42], [82, 40], [90, 45], [78, 29], [70, 65], [84, 62], [83, 12], [75, 19]];
 
-    return { W, H, T, tiles, get, buildings, things, solids, props, signs, people, wide, lock, areas, infected, start: { x: 13.5, y: 29.5 },
+    return { W, H, T, tiles, get, buildings, things, solids, props, scenery, signs, people, wide, lock, areas, infected, start: { x: 13.5, y: 29.5 },
       solidTile, opaqueTile, hash };
   }
   root.World = { build, T, W, H };

@@ -123,6 +123,7 @@
     return best;
   }
 
+  const stones = map.things.filter(t => t.look === 'stone'), stonesFound = s => stones.filter(t => s.done[t.id]).length;
   function interact(s, t) {
     if (t.kind === 'plant') {
       const n = 1 + (rnd(s) < 0.45 ? 1 : 0);
@@ -130,8 +131,8 @@
       if (KINDS.includes(t.item)) s.kinds[t.item] = true;
       emit(s, 'got', { text: '+' + n + ' ' + ITEMS[t.item].name });
     } else if (t.kind === 'note') {
-      if (!s.done[t.id]) { s.done[t.id] = true; s.journal.push(t.id); if (t.rules) s.out[t.rules] = true; }
-      emit(s, 'note', { title: t.title, text: t.text });
+      if (!s.done[t.id]) { s.done[t.id] = true; s.journal.push(t.id); if (t.rules) s.out[t.rules] = true; if (t.look === 'stone' && stonesFound(s) === stones.length) { give(s, 'can', 3); give(s, 'bandage', 1); give(s, 'beans', 2); emit(s, 'got', { text: 'All the stones! +3 Rattle can, +1 Bandage, +2 Tinned beans' }); } }
+      emit(s, 'note', { title: t.title, text: t.text + (t.look !== 'stone' ? '' : '\n\n' + (stonesFound(s) < stones.length ? 'Painted stones found: ' + stonesFound(s) + ' of ' + stones.length + '.' : 'That is all ' + stones.length + '. Under the last one is a bag, and a note: IF YOU FOUND THEM ALL YOU ARE MY FRIEND. JUNE.')) });
     } else if (s.raid && t.kind !== 'mate') emit(s, 'say', { text: 'Not now!' });
     else if (t.kind === 'stove') emit(s, 'stove', {});
     else if (t.kind === 'table') emit(s, 'supper', {});

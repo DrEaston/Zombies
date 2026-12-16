@@ -87,6 +87,16 @@
       map.things.forEach(t => { if (!sealed(t)) ok(reaches(f, t), 'cannot reach ' + t.kind + ' ' + t.id); });
       ok(f[10 * W + 90] < 0, 'the sealed room is open');
     },
+    'scenery never blocks a doorway, a sign or a spawn point'() {
+      const s = quiet(), f = flood(s, ...start);
+      map.buildings.filter(b => b.x < 57).forEach(b => b.doors.forEach(([x, y]) => [[x, y], [x + (x === b.x ? -1 : x === b.x + b.w - 1 ? 1 : 0), y + (y === b.y ? -1 : y === b.y + b.h - 1 ? 1 : 0)]].forEach(([a, c]) => ok(f[c * W + a] >= 0, b.name + ' door blocked at ' + a + ',' + c))));
+      [[20, 36], [29, 25], [5, 36], [28, 37], [30, 20], [34, 36], [50, 14], [30, 22], [31, 54], [30, 69], [53, 61], [31, 50], [33, 57], [54, 62]].forEach(([x, y]) => ok(f[y * W + x] >= 0, 'cannot arrive at ' + x + ',' + y));
+      map.scenery.forEach(p => { if (p.solid) for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) ok(!map.solidTile(map.get(p.x + i, p.y + j)), p.look + ' overlaps a wall or tree at ' + (p.x + i) + ',' + (p.y + j)); });
+    },
+    'all eight painted stones can be found, and the last one pays'() {
+      const s = quiet(), all = map.things.filter(t => t.look === 'stone'); ok(all.length === 8, 'stones: ' + all.length);
+      all.forEach((t, i) => { ok(!Sim.has(s, 'can'), 'paid after ' + i); go(s, t); }); ok(Sim.has(s, 'can') === 3 && Sim.has(s, 'bandage') === 1, 'no reward'); go(s, all[0]); ok(Sim.has(s, 'can') === 3, 'paid twice');
+    },
     'any one creek crossing can be missed'() {
       const rows = [[14, 15], [48, 48], [61, 62]], s = quiet(), creek = x => x > 53 && x < 64; openAll(s);
       rows.forEach(r => ok(reaches(flood(s, ...start, (x, y) => creek(x) && y >= r[0] && y <= r[1]), bench), 'lab cut off without crossing ' + r[0]));

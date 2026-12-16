@@ -111,7 +111,7 @@
     }
 
     // The battery run: pulling it sets off the alarm, and everyone nearby comes to look.
-    const CROWD = [[31, 54], [30, 69], [53, 61], [31, 50], [36, 57], [54, 62]];
+    const CROWD = [[31, 54], [30, 69], [53, 61], [31, 50], [33, 57], [54, 62]];
     function alarm(s, t, before) {
       s.alarm = { x: t.x + 1, y: t.y + 1.5, t: 22, honk: 0 };
       if (!s.quiet) CROWD.forEach(([x, y], i) => { if (!blocked(s, x, y)) s.z.push(zombie(400 + i, x, y, { run: true, wait: i * 0.6 })); });
@@ -139,7 +139,7 @@
       s.phase = 'raid'; s.raid = { t: 0, bitten: [], held: {} }; s.clock = DAY;
       Object.assign(s.p, { x: map.start.x, y: map.start.y, health: Math.max(70, s.p.health), stamina: 100, tired: false });
       const f = field(s, 0), from = [[20, 36], [29, 25], [5, 36], [28, 37], [30, 20], [34, 36]].filter(([x, y]) => f[y * W + x] > 0);
-      from.forEach(([x, y], i) => s.z.push(zombie(100 + i, x, y, { raid: true, mode: 'look', wait: 2 + i * 5 })));
+      from.forEach(([x, y], i) => s.z.push(zombie(100 + i, x, y, { raid: true, mode: 'look', wait: 5 + i * 6 })));
       s.z.forEach(z => { if (z.coat) Object.assign(z, { x: 27.5, y: 26.5, dx: -1, dy: 0, mode: 'wander', wait: 999 }); }); // only looking at the garden
       emit(s, 'raid', {});
     }

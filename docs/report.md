@@ -43,7 +43,8 @@ After trying it, Curtis found it hard to do anything without being attacked, and
 - People who turn cannot be brought back yet. That is part two.
 - The files can be skipped: once the slide tray is found, a lucky guess at the bench still works.
 - The infected steer simply and can get caught on corners.
-- Art is drawn in code and sound is simple beeps; no music. The view is tilted: buildings, trees and people have height, and shadows turn and fade as the day passes. Real artwork and a game engine can come later; only `src/draw.js` would need replacing.
+- The west bank has yards, alleys, landmarks, a boathouse, a scrapyard, a pond and a stone circle (`src/west.js`), with scenery and animals drawn by `src/decor.js`. Eight painted stones are hidden there; the last one pays out a few supplies. None of it is needed for the story. The east bank has not had this treatment yet.
+- Art is drawn in code and sound is simple beeps; no music. The view is tilted: buildings, trees and people have height, and shadows turn and fade as the day passes. Real artwork and a game engine can come later; only `src/draw.js` and `src/decor.js` would need replacing.
 
 ## Open questions
 

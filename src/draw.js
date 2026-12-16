@@ -21,7 +21,7 @@
   const GROUND = {
     [T.GRASS]: [[66, 92, 52], [128, 142, 72]], [T.TREE]: [[60, 84, 48], [108, 124, 62]], [T.TALL]: [[82, 104, 50], [116, 132, 60]],
     [T.ROAD]: [[82, 84, 88], [108, 106, 102]], [T.PATH]: [[146, 122, 82], [172, 148, 104]], [T.DIRT]: [[104, 78, 50], [132, 100, 64]],
-    [T.WATER]: [[34, 88, 104], [52, 118, 128]], [T.FENCE]: [[104, 78, 50], [132, 100, 64]], [T.HEDGE]: [[60, 84, 48], [84, 104, 54]], [T.RUBBLE]: [[72, 74, 76], [98, 94, 88]]
+    [T.WATER]: [[34, 88, 104], [52, 118, 128]], [T.FENCE]: [[66, 92, 52], [128, 142, 72]], [T.PAVE]: [[124, 120, 112], [152, 147, 136]], [T.HEDGE]: [[60, 84, 48], [84, 104, 54]], [T.RUBBLE]: [[72, 74, 76], [98, 94, 88]]
   };
   const green = t => t === T.GRASS || t === T.TREE || t === T.TALL || t === T.HEDGE;
   const FLOWERS = ['#f2e3a0', '#e8a0a8', '#c9b6ec', '#f0f0e4'];
@@ -55,6 +55,10 @@
       }
     } else if (t === T.PATH) { for (let i = 0; i < 4; i++) oval(c, X + hash(x * 5 + i, y) * 38, Y + hash(x, y * 5 + i) * 38, 2.6, 1.9, i % 2 ? '#c9b082' : '#7d6641'); }
     else if (t === T.DIRT) for (let i = 0; i < 4; i++) line(c, X, Y + 6 + i * 10, X + S, Y + 6 + i * 10 + (q - 0.5) * 3, 2, '#00000016');
+    else if (t === T.PAVE) { // slabs, with grass in the joints
+      const o = y % 2 ? 20 : 0; line(c, X, Y + 1, X + S, Y + 1, 2, '#0000002e'); line(c, X + o + 1, Y, X + o + 1, Y + S, 2, '#0000002e'); line(c, X, Y + 3, X + S, Y + 3, 1, '#ffffff1c'); if (h < 0.3) box(c, X + 2, Y + 3, S - 3, S - 4, h < 0.15 ? '#00000012' : '#ffffff12');
+      if (q < 0.3) for (let i = 0; i < 5; i++) { const a = X + o + 1 + (hash(i, x) - 0.5) * 8, b = Y + hash(y, i) * 38; line(c, a, b + 4, a + (i % 3 - 1) * 3, b - 4, 1.8, i % 2 ? '#7f9a50' : '#5d7a40'); }
+    }
     else if (t === T.RUBBLE) for (let i = 0; i < 6; i++) { const a = X + hash(x * 9 + i, y) * 26, b = Y + hash(x, y * 9 + i) * 28; box(c, a + 2, b + 3, 14, 10, '#0004', 2); box(c, a, b, 14, 10, i % 2 ? '#a09a8e' : '#837e76', 2); }
   }
 
@@ -154,7 +158,7 @@
 
   // ---- Buildings from outside
   const LOOKS = { 'Your house': { wall: '#cdb591', roof: 'tile', trim: '#f2e6cc', door: '#7c3f30' }, 'Blue house': { wall: '#a9bdc6', roof: 'tile', trim: '#eef2ee', door: '#3f5a6c' }, 'Brick house': { wall: '#a8644f', roof: 'tile', trim: '#e6d3ba', door: '#49392c', brick: true },
-    'Corner market': { wall: '#c9a867', roof: 'flat', trim: '#f0dfb4', door: '#5c432a', awning: '#b5483a' }, Clinic: { wall: '#d5ddd5', roof: 'flat', trim: '#7fa79c', door: '#5c7f78', cross: true }, Depot: { wall: '#8d939b', roof: 'metal', trim: '#c2c6ca', door: '#5a5f68' }, 'Halden Institute': { wall: '#9ba7a8', roof: 'flat', trim: '#dfe6e2', door: '#48565a', glass: true } };
+    'Corner market': { wall: '#c9a867', roof: 'flat', trim: '#f0dfb4', door: '#5c432a', awning: '#b5483a' }, Clinic: { wall: '#d5ddd5', roof: 'flat', trim: '#7fa79c', door: '#5c7f78', cross: true }, Boathouse: { wall: '#8fa39a', roof: 'tile', trim: '#eef0e4', door: '#8f3428' }, Depot: { wall: '#8d939b', roof: 'metal', trim: '#c2c6ca', door: '#5a5f68' }, 'Halden Institute': { wall: '#9ba7a8', roof: 'flat', trim: '#dfe6e2', door: '#48565a', glass: true } };
   function outside(b) {
     const w = b.w * S, h = b.h * S, O = 18, P = 44; // room for eaves and chimneys
     const cv = cached('out' + b.x + ',' + b.y, w + O * 2, h + WALL_H + P, c => {
@@ -194,7 +198,7 @@
         box(c, -6, eave - 4, w + 12, 12, K.trim, 2); box(c, -6, eave + 8, w + 12, 5, '#0004');
         for (let i = 0; i < Math.floor(w / 200); i++) { const X = 50 + i * 190, Y = top + (eave - top) * 0.42; box(c, X + 6, Y + 8, 66, 34, '#0003', 3); slab(c, X, Y, 60, 26, '#c9cfcb', '#8b9492', 18, 3); for (let k = 0; k < 5; k++) line(c, X + 8 + k * 11, Y - 12, X + 8 + k * 11, Y + 2, 3, '#808a87'); }
         for (let i = 0; i < Math.floor(w * (eave - top) / 60000); i++) { // skylights, pipes and weeds
-          const X = 30 + hash(i, b.w) * (w - 130), Y = top + 60 + ((i * 0.37 + hash(b.w, i) * 0.2) % 1) * Math.max(20, eave - top - 130), k = i % 3;
+          const X = 30 + hash(i, b.w) * (w - 130), Y = top + (eave - top) * (i % 2 ? 0.14 : 0.62) + hash(b.w, i) * (eave - top) * (i % 2 ? 0.06 : 0.18), k = i % 3;
           if (k === 0) { slab(c, X, Y, 70, 40, '#e3e9e4', '#8b9492', 7, 2); box(c, X + 5, Y - 2, 60, 30, '#4b7480', 1); poly(c, '#a9d0d4aa', X + 8, Y + 26, X + 30, Y, X + 44, Y, X + 22, Y + 26); line(c, X + 35, Y - 2, X + 35, Y + 28, 3, '#e3e9e4'); }
           else if (k === 1) { oval(c, X + 10, Y + 8, 14, 6, '#0003'); box(c, X, Y - 20, 14, 28, '#9aa4a2', 2); oval(c, X + 7, Y - 20, 11, 5, '#c9d1ce'); oval(c, X + 7, Y - 21, 6, 2.5, '#4b5557'); line(c, X + 14, Y + 4, X + 70, Y + 4, 5, '#8b9593'); line(c, X + 14, Y + 2.5, X + 70, Y + 2.5, 1.5, '#d0d8d5'); }
           else { for (let j = 0; j < 30; j++) oval(c, X + hash(j, i) * 70, Y + hash(i, j) * 34, 6, 4, ['#4b6b3a', '#678748', '#7f9c55'][j % 3], j); for (let j = 0; j < 5; j++) dot(c, X + 8 + j * 13, Y + hash(j, 9) * 28, 2, FLOWERS[j % 4]); }
@@ -268,6 +272,9 @@
     const [cx, cy] = centre(t), x = cx * S, y = cy * S, done = s.done[t.id];
     if (t.kind === 'plant') plant(s, t, x, y, now);
     else if (t.kind === 'bed') garden(s, t, x, y, now);
+    else if (t.look === 'spot') return;
+    else if (t.look === 'stone') decor.stone(x, y, t, done);
+    else if (t.look === 'bag' || t.look === 'tin') decor.find(x, y, t, done);
     else if (t.kind === 'box') (t.look === 'car' ? car : storage)(t, x, y, done);
     else if (t.kind === 'table') { [-32, 28].forEach(a => box(g, x + a, y - 2, 5, 20, '#5a3c24')); slab(g, x - 38, y - 14, 76, 26, '#a3744a', '#744e2f', 8, 3); line(g, x - 34, y - 19, x + 34, y - 19, 1, '#c2925f'); for (let i = -1; i < 2; i++) { oval(g, x + i * 23, y - 9, 9, 5.5, '#cfc6b0'); oval(g, x + i * 23, y - 10, 9, 5.5, '#f8f3e6'); } box(g, x + 9, y - 24, 4, 12, '#f2ead2'); flame(x + 11, y - 23, now, 0.22); }
     else if (t.kind === 'look') { oval(g, x, y + 14, 18, 6, '#0004'); slab(g, x - 16, y + 2, 32, 14, '#aab7b3', '#6f7d7a', 12, 2); box(g, x - 9, y - 26, 18, 20, '#c9d2cd', 4); box(g, x - 3, y - 40, 6, 16, '#6f7d7a'); line(g, x - 18, y - 40, x + 18, y - 40, 4, '#b65a3f'); dot(g, x - 18, y - 40, 3.5, '#8c3f2a'); dot(g, x + 18, y - 40, 3.5, '#8c3f2a'); }
@@ -322,6 +329,7 @@
     if (o.pack) { box(g, -9, 7, 18, 5, '#c94f3d', 2); if (!backward) line(g, side ? -7 : 5, 10, side ? -12 - w * 3 : 7, 16 + sw, 4, '#a83d2e'); } // your scarf
     g.restore();
   }
+  const decor = root.Decor({ S, TAU, hash, dot, oval, box, line, ring, poly, slab, cached, tree, pen: () => g });
   let over = [];
   const mark = (text, x, y, f) => over.push(() => { dot(g, x, y - 72, 11, '#1b1916cc'); g.fillStyle = f; g.font = 'bold 17px sans-serif'; g.textAlign = 'center'; g.fillText(text, x, y - 66); g.textAlign = 'left'; });
   const tag = (text, x, y) => over.push(() => { g.font = '600 13px Georgia, serif'; g.textAlign = 'center'; const w = g.measureText(text).width + 12; box(g, x - w / 2, y + 5, w, 18, '#1b1916b0', 4); g.fillStyle = '#f8efd9'; g.fillText(text, x, y + 18); g.textAlign = 'left'; });
@@ -387,8 +395,10 @@
     const folk = [[p.x * S, p.y * S, 48]]; s.z.forEach(o => { if (on(o.x, o.y, 90) && !covered(o.x, o.y)) folk.push([o.x * S, o.y * S, 50]); });
     map.things.forEach(t => { if (!on(t.x, t.y, 90) || !usable(s, t) && t.kind !== 'box' && t.kind !== 'plant') return; const [a, b] = centre(t); if (t.kind === 'person') folk.push([a * S, b * S, 48]); else if (t.look === 'car') { folk.push([a * S - 18, b * S + 10, 40], [a * S + 18, b * S + 10, 40]); } else if (t.kind === 'plant' && t.item !== 'mushroom') folk.push([a * S, b * S + 8, t.item === 'apple' ? 56 : 30]); });
     map.signs.forEach(b => { if (on(b.x, b.y, 90)) folk.push([(b.x + 0.5) * S, (b.y + 0.8) * S, 60]); });
+    map.scenery.forEach(q => { const u = decor.rise(q); if (u > 9 && on(q.x + q.w / 2, q.y, 260)) for (let i = 0; i < q.w; i++) folk.push([(q.x + i + 0.5) * S, (q.y + q.h - 0.35) * S, Math.min(150, u + 20)]); });
     shadows(s, trees, folk.filter(([x, y]) => !map.buildings.some(b => within(b, x / S, y / S))));
     map.buildings.forEach(b => { if (!open(b) || !on(b.x + b.w / 2, b.y + b.h / 2, b.w * 25 + 400)) return; g.save(); g.beginPath(); g.rect(b.x * S, b.y * S, b.w * S, b.h * S); g.clip(); floor(); g.restore(); });
+    map.scenery.forEach(q => { if (q.flat && on(q.x + 1, q.y, 130)) decor.draw(q, now); });
     const t = s.target != null && map.things[s.target];
     if (t) { const [tx, ty] = centre(t), R = map.wide(t) ? 47 : 25; g.strokeStyle = '#ffe9a8'; g.lineWidth = 3; g.beginPath(); g.ellipse(tx * S, ty * S + 7, R + Math.sin(now / 250) * 1.5, R * 0.52, 0, 0, TAU); g.stroke(); }
 
@@ -401,6 +411,11 @@
     });
     map.things.forEach(o => { if (o.hides && !s.done[o.id] && !covered(o.hides.x + 1, o.hides.y + 1)) add(o.hides.y + o.hides.h + 0.01, () => box(g, o.hides.x * S, o.hides.y * S - MID_H, o.hides.w * S, o.hides.h * S + MID_H, '#161c1b')); }); // unseen until opened
     map.props.forEach(o => { if (on(o.x, o.y, 120) && !covered(o.x + 0.5, o.y + 0.5)) add(o.y + 0.7, () => prop(o)); });
+    map.scenery.forEach(q => {
+      const u = decor.rise(q); if (q.flat || !on(q.x + q.w / 2, q.y + q.h / 2 - u / 80, q.w * 20 + u / 2 + 60)) return;
+      add(q.y + q.h - 0.2, () => { const m = decor.reach(q) / S, under = o => u > 60 && o.x > q.x - m && o.x < q.x + q.w + m && o.y < q.y + q.h - 0.2 && o.y > q.y - u / S; g.globalAlpha = under(p) || s.z.some(under) ? 0.42 : 1; decor.draw(q, now); g.globalAlpha = 1; });
+    });
+    decor.animals(s, now, on, add);
     map.signs.forEach(b => { if (on(b.x, b.y, 130)) add(b.y + 0.8, () => sign(b)); });
     if (on(12, 9, 160)) add(10, climbing);
     map.buildings.forEach(b => {

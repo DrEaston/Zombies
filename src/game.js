@@ -228,7 +228,7 @@
   };
   function events() { for (const e of s.events.splice(0)) if (on[e.type]) on[e.type](e); }
 
-  const ASK = { note: () => '[E] Read', stove: () => '[E] Cook and save', gate: t => Sim.has(s, t.needs) ? (t.needs === 'lanyard' ? '[E] Try the lock' : '[E] Use the ' + ITEMS[t.needs].name.toLowerCase()) : '[E] Try the door', bench: () => s.powered ? '[E] Use the test bench' : Sim.has(s, 'battery') ? '[E] Connect the battery' : '[E] Look at the bench',
+  const ASK = { note: t => t.look === 'stone' ? '[E] Pick it up' : '[E] Read', stove: () => '[E] Cook and save', gate: t => Sim.has(s, t.needs) ? (t.needs === 'lanyard' ? '[E] Try the lock' : '[E] Use the ' + ITEMS[t.needs].name.toLowerCase()) : '[E] Try the door', bench: () => s.powered ? '[E] Use the test bench' : Sim.has(s, 'battery') ? '[E] Connect the battery' : '[E] Look at the bench',
     table: () => s.raid ? '' : '[E] Serve supper and end the day', person: t => '[E] Talk to ' + people[t.who].name, look: t => '[E] Look at the ' + t.look,
     mate: t => s.people[t.who].fate === 'turned' ? '[E] Look through ' + people[t.who].name + '’s things' : '[E] Talk to ' + people[t.who].name,
     bed: t => { const b = s.beds[t.id], n = colony.ripeIn(s, t); return !b ? '[E] Plant something' : n ? ITEMS[b.k].name + ': ripe in ' + n + (n > 1 ? ' nights' : ' night') : '[E] Pick ' + ITEMS[b.k].many; },
