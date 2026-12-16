@@ -1,0 +1,54 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #14201d; color: #f2ecdc; font: 16px/1.45 "Trebuchet MS", "Segoe UI", sans-serif; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 2px #000; }
+#bars { position: absolute; left: 16px; top: 14px; width: 210px; }
+.bar { position: relative; height: 22px; margin-bottom: 6px; background: #0b1311cc; border-radius: 4px; overflow: hidden; }
+.bar span { position: absolute; left: 8px; top: 1px; font-size: 13px; z-index: 1; }
+.bar i { position: absolute; inset: 0 auto 0 0; width: 100%; }
+#health { background: #a8443a; }
+#hunger { background: #b0782c; }
+#stamina { background: #4c8268; }
+.low { outline: 2px solid #ffcf70; }
+#state { font-size: 14px; min-height: 20px; color: #cfe6bf; }
+#area { position: absolute; top: 15%; width: 100%; text-align: center; font: 30px/1.2 Georgia, serif; opacity: 0; transition: opacity .6s; }
+#area.on { opacity: 1; }
+#toasts { position: absolute; left: 0; right: 0; bottom: 260px; text-align: center; }
+#toasts div { font-size: 17px; }
+#prompt { position: absolute; left: 0; right: 0; bottom: 128px; text-align: center; font-size: 18px; color: #ffe2a0; }
+#bag { position: absolute; left: 12px; right: 12px; bottom: 36px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+#bag button { pointer-events: auto; min-width: 92px; padding: 6px 9px; border: 1px solid #5d6f5f; border-radius: 5px; background: #17231fe6; color: inherit; font: inherit; font-size: 14px; line-height: 1.25; text-align: left; cursor: pointer; }
+#bag button:hover:not(:disabled) { border-color: #ffe2a0; }
+#bag button:disabled { cursor: default; color: #c4c5b5; }
+#bag b { color: #ffe2a0; }
+#bag small { display: block; color: #b9c2ae; font-size: 12px; }
+kbd { display: inline-block; min-width: 24px; padding: 1px 7px; margin: 0 3px; border-radius: 4px; background: #f2ecdc; color: #24312b; font: 600 .92em/1.45 "Segoe UI", sans-serif; text-align: center; text-shadow: none; box-shadow: 0 2px 0 #978f78; }
+#goals { position: absolute; right: 16px; top: 14px; width: min(310px, 42vw); padding: 10px 14px; background: #14201de0; border-radius: 6px; font-size: 15px; }
+#goals b { color: #ffe2a0; }
+.goal { display: grid; grid-template-columns: 20px 1fr; padding: 2px 0; }
+.goal.done { opacity: .6; text-decoration: line-through; }
+.goal.now { font-weight: 600; }
+.goal .hint { grid-column: 2; font-weight: 400; font-size: 14px; color: #dfe4cd; }
+#card .goal { font-size: 17px; }
+#card .goal .hint { color: #5f5a48; }
+#card .goals { margin: 0 0 16px; }
+#tip { position: absolute; left: 50%; bottom: 200px; transform: translateX(-50%); width: max-content; max-width: min(520px, 90vw); padding: 12px 18px; background: #efe6cf; color: #2b2a22; border-radius: 6px; text-shadow: none; font-size: 18px; text-align: center; }
+#tip[hidden] { display: none; }
+#help { position: absolute; bottom: 7px; width: 100%; text-align: center; font-size: 13px; color: #d2d4c3; }
+#panel { position: fixed; inset: 0; background: #0a1210b8; display: grid; place-items: center; padding: 16px; }
+#panel[hidden] { display: none; }
+#card { width: min(640px, 100%); max-height: 90vh; overflow: auto; padding: 24px 28px; background: #efe6cf; color: #2b2a22; border-radius: 6px; }
+#card h1 { font: 34px/1.15 Georgia, serif; margin: 0 0 10px; }
+#card h2 { font: 23px/1.2 Georgia, serif; margin: 0 0 8px; }
+#card button + h2 { margin-top: 14px; }
+#card p { white-space: pre-line; margin: 0 0 14px; }
+#card h3 { font-size: 16px; margin: 0 0 4px; }
+#card .keys { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; margin: 0 0 16px; }
+#card .keys b { white-space: nowrap; }
+#card button { margin: 0 8px 8px 0; padding: 10px 16px; border: 0; border-radius: 5px; background: #2f5647; color: #fff; font: inherit; cursor: pointer; }
+#card button:disabled { background: #b9b299; color: #5b5747; cursor: default; }
+#card button:focus-visible, #bag button:focus-visible { outline: 3px solid #d98a2b; }
+#card .recipe { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #cbbf9f; }
+#card .recipe button { margin: 0; }
+#card .recipe small { display: block; color: #5f5a48; }
+#card .miss { color: #9a3324; }
