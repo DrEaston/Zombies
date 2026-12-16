@@ -2,14 +2,20 @@
 // New things are added after all the older ones, because saves remember things by number.
 (function (root) {
   'use strict';
-  root.West = function ({ T, get, set, rect, ring, building, add, box, note }) {
-    const scenery = [], areas = [];
+  // Shared by west.js and east.js: what the two banks use to place scenery.
+  root.Kit = function (tools) {
+    const { T, get, set, add } = tools, scenery = [];
     const put = (look, x, y, w, h, more) => scenery.push(Object.assign({ look, x, y, w: w || 1, h: h || 1, solid: true }, more));
     const flat = (look, x, y, w, h) => put(look, x, y, w, h, { solid: false, flat: true });
     const soft = (look, x, y, w, h) => put(look, x, y, w, h, { solid: false });
     const clear = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (get(i, j) === T.TREE) set(i, j, T.GRASS); };
     const gaps = (list, t) => list.forEach(([x, y]) => set(x, y, t === undefined ? T.GRASS : t));
     const look = (x, y, text) => add('look', x, y, { look: 'spot', text }); // something in the scenery worth a closer look
+    return Object.assign({ scenery, put, flat, soft, clear, gaps, look }, tools);
+  };
+
+  root.West = function ({ T, set, rect, ring, building, add, box, note, put, flat, soft, clear, gaps, look }) {
+    const areas = [];
 
     // Playground: grass again, with worn ground only where children ran.
     rect(6, 6, 16, 11, T.GRASS); rect(10, 8, 6, 4, T.DIRT);
@@ -38,8 +44,8 @@
     // Corner market: a forecourt and a back alley
     rect(4, 38, 3, 12, T.PAVE); rect(7, 38, 17, 2, T.PAVE); clear(2, 38, 2, 12);
     put('dumpster', 4, 43, 2, 1); put('pallets', 4, 47); put('bins', 6, 40); put('crates', 6, 45); flat('puddle', 5, 45); flat('papers', 5, 41);
-    put('vending', 9, 39); put('carts', 19, 39, 2, 1); put('cart', 11, 38); put('phone', 22, 38);
-    look(22, 38, 'You pick it up without thinking. It hums. There is nobody there, but it hums.');
+    put('vending', 24, 46); put('carts', 4, 39, 2, 1); put('cart', 11, 38); set(24, 38, T.PAVE); put('phone', 24, 38);
+    look(24, 38, 'You pick it up without thinking. It hums. There is nobody there, but it hums.');
     areas.push(['Market alley', 4, 40, 3, 10]);
 
     // Larkfield Square
@@ -91,6 +97,6 @@
       ['duck', 54, 30, 'This one means: you can stop and sit.'], ['owl', 17, 68, 'This one means: it is only dark, that is all it is.'], ['dog', 36, 56, 'This one means: somebody here is kind.'], ['mole', 51, 10, 'This one means: there is food if you dig.']
     ].forEach(([animal, x, y, text]) => add('note', x, y, { look: 'stone', animal, title: 'A painted ' + animal, text: 'A smooth stone with a ' + animal + ' on it, done in nail varnish. On the back, in a child\'s writing:\n\n' + text }));
 
-    return { scenery, areas };
+    return areas;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

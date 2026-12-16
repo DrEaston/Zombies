@@ -89,13 +89,21 @@
     },
     'scenery never blocks a doorway, a sign or a spawn point'() {
       const s = quiet(), f = flood(s, ...start);
-      map.buildings.filter(b => b.x < 57).forEach(b => b.doors.forEach(([x, y]) => [[x, y], [x + (x === b.x ? -1 : x === b.x + b.w - 1 ? 1 : 0), y + (y === b.y ? -1 : y === b.y + b.h - 1 ? 1 : 0)]].forEach(([a, c]) => ok(f[c * W + a] >= 0, b.name + ' door blocked at ' + a + ',' + c))));
-      [[20, 36], [29, 25], [5, 36], [28, 37], [30, 20], [34, 36], [50, 14], [30, 22], [31, 54], [30, 69], [53, 61], [31, 50], [33, 57], [54, 62]].forEach(([x, y]) => ok(f[y * W + x] >= 0, 'cannot arrive at ' + x + ',' + y));
+      map.buildings.filter(b => !['Greenhouse', 'Halden Institute'].includes(b.name)).forEach(b => b.doors.forEach(([x, y]) => [[x, y], [x + (x === b.x ? -1 : x === b.x + b.w - 1 ? 1 : 0), y + (y === b.y ? -1 : y === b.y + b.h - 1 ? 1 : 0)]].forEach(([a, c]) => ok(f[c * W + a] >= 0, b.name + ' door blocked at ' + a + ',' + c))));
+      [[20, 36], [29, 25], [5, 36], [28, 37], [30, 20], [34, 36], [50, 14], [30, 22], [31, 54], [30, 69], [53, 61], [31, 50], [33, 57], [54, 62], [62, 14], [60, 61], [82, 30]].forEach(([x, y]) => ok(f[y * W + x] >= 0, 'cannot arrive at ' + x + ',' + y));
       map.scenery.forEach(p => { if (p.solid) for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) ok(!map.solidTile(map.get(p.x + i, p.y + j)), p.look + ' overlaps a wall or tree at ' + (p.x + i) + ',' + (p.y + j)); });
     },
     'all eight painted stones can be found, and the last one pays'() {
       const s = quiet(), all = map.things.filter(t => t.look === 'stone'); ok(all.length === 8, 'stones: ' + all.length);
       all.forEach((t, i) => { ok(!Sim.has(s, 'can'), 'paid after ' + i); go(s, t); }); ok(Sim.has(s, 'can') === 3 && Sim.has(s, 'bandage') === 1, 'no reward'); go(s, all[0]); ok(Sim.has(s, 'can') === 3, 'paid twice');
+    },
+    'all six plant labels can be found, and the last one pays'() {
+      const s = quiet(), all = map.things.filter(t => t.look === 'label'); ok(all.length === 6, 'labels: ' + all.length);
+      all.forEach((t, i) => { ok(!Sim.has(s, 'bandage'), 'paid after ' + i); go(s, t); }); ok(Sim.has(s, 'bandage') === 2 && Sim.has(s, 'sunleaf') === 3, 'no reward');
+    },
+    'a save from before the east side was filled in still makes sense'() {
+      const ids = [['box', 16, 25], ['note', 12, 28], ['bench', 81, 10], ['gate', 72, 13], ['note', 21, 15]].map(([k, x, y]) => map.things.find(t => t.kind === k && t.x === x && t.y === y).id);
+      ok(ids.every((v, i) => !i || i === 3 || v > ids[i - 1]), 'order changed: ' + ids); ok(Math.max(...map.things.filter(t => t.look === 'stone').map(t => t.id)) < map.things.find(t => t.title === 'Trial plot diary').id, 'east things came first');
     },
     'any one creek crossing can be missed'() {
       const rows = [[14, 15], [48, 48], [61, 62]], s = quiet(), creek = x => x > 53 && x < 64; openAll(s);

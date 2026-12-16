@@ -158,9 +158,9 @@
 
   // ---- Buildings from outside
   const LOOKS = { 'Your house': { wall: '#cdb591', roof: 'tile', trim: '#f2e6cc', door: '#7c3f30' }, 'Blue house': { wall: '#a9bdc6', roof: 'tile', trim: '#eef2ee', door: '#3f5a6c' }, 'Brick house': { wall: '#a8644f', roof: 'tile', trim: '#e6d3ba', door: '#49392c', brick: true },
-    'Corner market': { wall: '#c9a867', roof: 'flat', trim: '#f0dfb4', door: '#5c432a', awning: '#b5483a' }, Clinic: { wall: '#d5ddd5', roof: 'flat', trim: '#7fa79c', door: '#5c7f78', cross: true }, Boathouse: { wall: '#8fa39a', roof: 'tile', trim: '#eef0e4', door: '#8f3428' }, Depot: { wall: '#8d939b', roof: 'metal', trim: '#c2c6ca', door: '#5a5f68' }, 'Halden Institute': { wall: '#9ba7a8', roof: 'flat', trim: '#dfe6e2', door: '#48565a', glass: true } };
+    'Corner market': { wall: '#c9a867', roof: 'flat', trim: '#f0dfb4', door: '#5c432a', awning: '#b5483a' }, Clinic: { wall: '#d5ddd5', roof: 'flat', trim: '#7fa79c', door: '#5c7f78', cross: true }, Chapel: { wall: '#b3aea2', roof: 'tile', trim: '#dcd7c9', door: '#5c3d26', steeple: true }, Boathouse: { wall: '#8fa39a', roof: 'tile', trim: '#eef0e4', door: '#8f3428' }, Depot: { wall: '#8d939b', roof: 'metal', trim: '#c2c6ca', door: '#5a5f68' }, 'Halden Institute': { wall: '#9ba7a8', roof: 'flat', trim: '#dfe6e2', door: '#48565a', glass: true } };
   function outside(b) {
-    const w = b.w * S, h = b.h * S, O = 18, P = 44; // room for eaves and chimneys
+    const w = b.w * S, h = b.h * S, O = 18, P = LOOKS[b.name] && LOOKS[b.name].steeple ? 170 : 44; // room for eaves and chimneys
     const cv = cached('out' + b.x + ',' + b.y, w + O * 2, h + WALL_H + P, c => {
       c.translate(O, P + WALL_H); // now (0,0) is the footprint's back left corner
       const top = -WALL_H, eave = h - WALL_H, rgb = [1, 3, 5].map(i => parseInt((b.color === 'glass' ? '#8fc4b8' : b.color).substr(i, 2), 16));
@@ -190,15 +190,21 @@
         c.save(); c.beginPath(); c.rect(-14, ridge, w + 28, eave + 10 - ridge); c.clip();
         for (let j = 0; j * 14 < eave - ridge + 14; j++) for (let i = -2; i * 22 < w + 30; i++) { const X = i * 22 + (j % 2) * 11, Y = ridge + j * 14; box(c, X, Y, 21, 15, shadeC(0.92 + hash(i + b.x, j + b.y) * 0.34 - j * 0.006), 4); box(c, X, Y + 12, 21, 2.5, '#0000002e'); }
         c.restore(); box(c, -13, ridge - 5, w + 26, 9, shadeC(1.45), 3); box(c, -14, eave + 6, w + 28, 6, K.trim, 2); box(c, -14, eave + 12, w + 28, 5, '#0004');
-        const X = w * 0.74, Y = ridge + 4; box(c, X, Y - 42, 28, 46, '#8d5b49', 1); box(c, X + 20, Y - 42, 8, 46, '#0003'); box(c, X - 4, Y - 48, 36, 9, '#a9745d', 2); box(c, X + 4, Y - 47, 20, 4, '#2f2724'); for (let j = 0; j < 4; j++) line(c, X, Y - 32 + j * 9, X + 28, Y - 32 + j * 9, 1, '#0003');
+        if (K.steeple) { // bell tower, over the front door
+          const X = w / 2 - 30, Y = eave + 12; box(c, X + 60, Y - 100, 16, 100, '#0003'); box(c, X, Y - 130, 60, 130, K.wall, 1); box(c, X + 46, Y - 130, 14, 130, '#0000002a'); for (let j = 0; j < 14; j++) for (let i = 0; i < 4; i++) if (hash(i + j, j) < 0.4) box(c, X + 3 + i * 14, Y - 126 + j * 9, 12, 7, '#0000001a', 1);
+          c.fillStyle = '#2b2a2c'; c.beginPath(); c.arc(X + 30, Y - 92, 14, Math.PI, TAU); c.rect(X + 16, Y - 92, 28, 24); c.fill(); poly(c, '#c9a25e', X + 22, Y - 74, X + 25, Y - 92, X + 35, Y - 92, X + 38, Y - 74); dot(c, X + 30, Y - 72, 3, '#8a6a3c'); box(c, X - 5, Y - 136, 70, 9, K.trim, 1); dot(c, X + 30, Y - 42, 13, K.trim); dot(c, X + 30, Y - 42, 10, '#5d93a4'); for (let i = 0; i < 4; i++) line(c, X + 30 - Math.cos(i * 0.785) * 10, Y - 42 - Math.sin(i * 0.785) * 10, X + 30 + Math.cos(i * 0.785) * 10, Y - 42 + Math.sin(i * 0.785) * 10, 1.6, K.trim);
+          poly(c, shadeC(0.8), X - 6, Y - 136, X + 30, Y - 202, X + 66, Y - 136); poly(c, shadeC(1.25), X - 6, Y - 136, X + 30, Y - 202, X + 30, Y - 136); line(c, X + 30, Y - 202, X + 30, Y - 222, 3, '#e3c77c'); line(c, X + 23, Y - 214, X + 37, Y - 214, 3, '#e3c77c');
+        }
+        const X = w * (K.steeple ? 9 : 0.74), Y = ridge + 4; box(c, X, Y - 42, 28, 46, '#8d5b49', 1); box(c, X + 20, Y - 42, 8, 46, '#0003'); box(c, X - 4, Y - 48, 36, 9, '#a9745d', 2); box(c, X + 4, Y - 47, 20, 4, '#2f2724'); for (let j = 0; j < 4; j++) line(c, X, Y - 32 + j * 9, X + 28, Y - 32 + j * 9, 1, '#0003');
       } else {
         box(c, -6, top - 6, w + 12, eave - top + 14, shadeC(0.8), 3); box(c, 4, top + 4, w - 8, eave - top - 12, shadeC(1.12), 2);
         if (K.roof === 'metal') for (let i = 8; i < w - 8; i += 13) { line(c, i, top + 6, i, eave - 10, 3, '#ffffff1a'); line(c, i + 4, top + 6, i + 4, eave - 10, 2, '#0000001f'); }
         else for (let i = 0; i < 40; i++) oval(c, 12 + hash(i, b.x) * (w - 24), top + 14 + hash(b.x, i) * (eave - top - 34), 4 + hash(i, i) * 16, 3 + hash(i, 2) * 8, i % 2 ? '#0000000d' : '#ffffff0c');
         box(c, -6, eave - 4, w + 12, 12, K.trim, 2); box(c, -6, eave + 8, w + 12, 5, '#0004');
         for (let i = 0; i < Math.floor(w / 200); i++) { const X = 50 + i * 190, Y = top + (eave - top) * 0.42; box(c, X + 6, Y + 8, 66, 34, '#0003', 3); slab(c, X, Y, 60, 26, '#c9cfcb', '#8b9492', 18, 3); for (let k = 0; k < 5; k++) line(c, X + 8 + k * 11, Y - 12, X + 8 + k * 11, Y + 2, 3, '#808a87'); }
-        for (let i = 0; i < Math.floor(w * (eave - top) / 60000); i++) { // skylights, pipes and weeds
-          const X = 30 + hash(i, b.w) * (w - 130), Y = top + (eave - top) * (i % 2 ? 0.14 : 0.62) + hash(b.w, i) * (eave - top) * (i % 2 ? 0.06 : 0.18), k = i % 3;
+        const n = Math.floor(w * (eave - top) / 60000);
+        for (let i = 0; i < n; i++) { // skylights, pipes and weeds
+          const X = 30 + (i + hash(i, b.w) * 0.4) / n * (w - 110), Y = top + (eave - top) * (i % 2 ? 0.14 : 0.62) + hash(b.w, i) * (eave - top) * (i % 2 ? 0.06 : 0.18), k = i % 3;
           if (k === 0) { slab(c, X, Y, 70, 40, '#e3e9e4', '#8b9492', 7, 2); box(c, X + 5, Y - 2, 60, 30, '#4b7480', 1); poly(c, '#a9d0d4aa', X + 8, Y + 26, X + 30, Y, X + 44, Y, X + 22, Y + 26); line(c, X + 35, Y - 2, X + 35, Y + 28, 3, '#e3e9e4'); }
           else if (k === 1) { oval(c, X + 10, Y + 8, 14, 6, '#0003'); box(c, X, Y - 20, 14, 28, '#9aa4a2', 2); oval(c, X + 7, Y - 20, 11, 5, '#c9d1ce'); oval(c, X + 7, Y - 21, 6, 2.5, '#4b5557'); line(c, X + 14, Y + 4, X + 70, Y + 4, 5, '#8b9593'); line(c, X + 14, Y + 2.5, X + 70, Y + 2.5, 1.5, '#d0d8d5'); }
           else { for (let j = 0; j < 30; j++) oval(c, X + hash(j, i) * 70, Y + hash(i, j) * 34, 6, 4, ['#4b6b3a', '#678748', '#7f9c55'][j % 3], j); for (let j = 0; j < 5; j++) dot(c, X + 8 + j * 13, Y + hash(j, 9) * 28, 2, FLOWERS[j % 4]); }
@@ -274,6 +280,7 @@
     else if (t.kind === 'bed') garden(s, t, x, y, now);
     else if (t.look === 'spot') return;
     else if (t.look === 'stone') decor.stone(x, y, t, done);
+    else if (t.look === 'label') decor.label(x, y, done);
     else if (t.look === 'bag' || t.look === 'tin') decor.find(x, y, t, done);
     else if (t.kind === 'box') (t.look === 'car' ? car : storage)(t, x, y, done);
     else if (t.kind === 'table') { [-32, 28].forEach(a => box(g, x + a, y - 2, 5, 20, '#5a3c24')); slab(g, x - 38, y - 14, 76, 26, '#a3744a', '#744e2f', 8, 3); line(g, x - 34, y - 19, x + 34, y - 19, 1, '#c2925f'); for (let i = -1; i < 2; i++) { oval(g, x + i * 23, y - 9, 9, 5.5, '#cfc6b0'); oval(g, x + i * 23, y - 10, 9, 5.5, '#f8f3e6'); } box(g, x + 9, y - 24, 4, 12, '#f2ead2'); flame(x + 11, y - 23, now, 0.22); }
@@ -395,7 +402,7 @@
     const folk = [[p.x * S, p.y * S, 48]]; s.z.forEach(o => { if (on(o.x, o.y, 90) && !covered(o.x, o.y)) folk.push([o.x * S, o.y * S, 50]); });
     map.things.forEach(t => { if (!on(t.x, t.y, 90) || !usable(s, t) && t.kind !== 'box' && t.kind !== 'plant') return; const [a, b] = centre(t); if (t.kind === 'person') folk.push([a * S, b * S, 48]); else if (t.look === 'car') { folk.push([a * S - 18, b * S + 10, 40], [a * S + 18, b * S + 10, 40]); } else if (t.kind === 'plant' && t.item !== 'mushroom') folk.push([a * S, b * S + 8, t.item === 'apple' ? 56 : 30]); });
     map.signs.forEach(b => { if (on(b.x, b.y, 90)) folk.push([(b.x + 0.5) * S, (b.y + 0.8) * S, 60]); });
-    map.scenery.forEach(q => { const u = decor.rise(q); if (u > 9 && on(q.x + q.w / 2, q.y, 260)) for (let i = 0; i < q.w; i++) folk.push([(q.x + i + 0.5) * S, (q.y + q.h - 0.35) * S, Math.min(150, u + 20)]); });
+    map.scenery.forEach(q => { const u = decor.rise(q); if (u > 9 && q.look !== 'bunting' && on(q.x + q.w / 2, q.y, 260)) for (let i = 0; i < q.w; i++) folk.push([(q.x + i + 0.5) * S, (q.y + q.h - 0.35) * S, Math.min(150, u + 20)]); });
     shadows(s, trees, folk.filter(([x, y]) => !map.buildings.some(b => within(b, x / S, y / S))));
     map.buildings.forEach(b => { if (!open(b) || !on(b.x + b.w / 2, b.y + b.h / 2, b.w * 25 + 400)) return; g.save(); g.beginPath(); g.rect(b.x * S, b.y * S, b.w * S, b.h * S); g.clip(); floor(); g.restore(); });
     map.scenery.forEach(q => { if (q.flat && on(q.x + 1, q.y, 130)) decor.draw(q, now); });
@@ -412,14 +419,14 @@
     map.things.forEach(o => { if (o.hides && !s.done[o.id] && !covered(o.hides.x + 1, o.hides.y + 1)) add(o.hides.y + o.hides.h + 0.01, () => box(g, o.hides.x * S, o.hides.y * S - MID_H, o.hides.w * S, o.hides.h * S + MID_H, '#161c1b')); }); // unseen until opened
     map.props.forEach(o => { if (on(o.x, o.y, 120) && !covered(o.x + 0.5, o.y + 0.5)) add(o.y + 0.7, () => prop(o)); });
     map.scenery.forEach(q => {
-      const u = decor.rise(q); if (q.flat || !on(q.x + q.w / 2, q.y + q.h / 2 - u / 80, q.w * 20 + u / 2 + 60)) return;
+      const u = decor.rise(q); if (q.flat || covered(q.x + 0.5, q.y + 0.5) || !on(q.x + q.w / 2, q.y + q.h / 2 - u / 80, q.w * 20 + u / 2 + 60)) return;
       add(q.y + q.h - 0.2, () => { const m = decor.reach(q) / S, under = o => u > 60 && o.x > q.x - m && o.x < q.x + q.w + m && o.y < q.y + q.h - 0.2 && o.y > q.y - u / S; g.globalAlpha = under(p) || s.z.some(under) ? 0.42 : 1; decor.draw(q, now); g.globalAlpha = 1; });
     });
     decor.animals(s, now, on, add);
     map.signs.forEach(b => { if (on(b.x, b.y, 130)) add(b.y + 0.8, () => sign(b)); });
     if (on(12, 9, 160)) add(10, climbing);
     map.buildings.forEach(b => {
-      if ((b.x + b.w) * S < cx - 30 || b.x * S > cx + vw + 30 || (b.y + b.h) * S < cy || b.y * S - WALL_H - 50 > cy + vh) return;
+      if ((b.x + b.w) * S < cx - 30 || b.x * S > cx + vw + 30 || (b.y + b.h) * S < cy || b.y * S - WALL_H - 180 > cy + vh) return;
       if (b.color === 'glass') { add(b.y + b.h, () => { g.globalAlpha = within(b, p.x, p.y) ? 0.45 : 1; outside(b); g.globalAlpha = 1; }); return; }
       if (open(b)) { for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (map.get(x, y) === T.WALL) add(y + (y === b.y ? 0.9 : 1), () => wallTile(b, x, y)); return; }
       const behind = p.x > b.x - 0.6 && p.x < b.x + b.w + 0.6 && p.y <= b.y + 0.2 && p.y > b.y - 2.6;

@@ -162,7 +162,7 @@
     add('gate', 76, 10, { needs: 'lanyard', hides: { x: 73, y: 6, w: 6, h: 4 }, tiles: [[76, 10]], text: 'RECORDS. A lock with three buttons, each a little picture of a tomato. It is asleep. It wants a staff lanyard.' });
     add('gate', 72, 13, { needs: 'keycard', tiles: [[72, 13]], text: 'A heavy door with a dead-looking card reader. One green light.' });
 
-    const { scenery, areas: west } = root.West({ T, get, set, rect, ring, building, add, box, note });
+    const kit = root.Kit({ T, get, set, rect, ring, building, add, box, note }), scenery = kit.scenery, finds = [...root.West(kit), ...root.East(kit)];
 
     things.forEach(t => { if (get(t.x, t.y) === T.TREE) set(t.x, t.y, T.GRASS); });
 
@@ -189,7 +189,7 @@
       [33, 58, ['Orchard →', 'Woods ←']], [79, 34, ['Institute ↑', '← Clinic   Depot →', 'Orchard ↓']]].map(([x, y, lines]) => ({ x, y, lines }));
     signs.forEach(s => { if (get(s.x, s.y) === T.TREE) set(s.x, s.y, T.GRASS); });
 
-    const areas = [...west,
+    const areas = [...finds,
       ['Your house', 8, 24, 11, 9], ['The allotments', 36, 4, 17, 8], ['Playground', 6, 6, 16, 11],
       ['Blue house', 37, 23, 12, 9], ['Corner market', 7, 40, 17, 10], ['Brick house', 35, 42, 13, 9],
       ['South-west woods', 2, 53, 25, 21], ['Car park', 34, 59, 18, 12], ['Clinic', 65, 39, 13, 9],

@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   root.Decor = function ({ S, TAU, hash, dot, oval, box, line, ring, poly, slab, cached, tree, pen }) {
-    const RED = '#b5483a', WOOD = '#936843', DARK = '#5c3d26', PALE = '#c69a63', STEEL = '#8b9593', LIGHT = '#c9d1ce';
+    const RED = '#b5483a', WOOD = '#936843', DARK = '#5c3d26', PALE = '#c69a63', STEEL = '#8b9593', LIGHT = '#c9d1ce', WHITE = '#eef0ea';
     const leafy = (c, x, y, w, h, n, seed, cols) => { for (let i = 0; i < n; i++) oval(c, x + hash(i, seed) * w, y + hash(seed, i) * h, 6, 4.4, (cols || ['#335c30', '#4b7a3c', '#739b50'])[i % 3], i); };
     const bloom = (c, x, y, w, h, n, seed) => { for (let i = 0; i < n; i++) { const X = x + hash(i, seed + 3) * w, Y = y + hash(seed + 3, i) * h; dot(c, X, Y, 3, ['#f2e3a0', '#e8a0a8', '#c9b6ec', '#f0f0e4', '#e9785a'][(i + seed) % 5]); dot(c, X, Y, 1.1, '#d69a35'); } };
     const tyre = (c, x, y, r) => { oval(c, x, y + 5, r, r * 0.55, '#141617'); box(c, x - r, y, r * 2, 5, '#1e2122'); oval(c, x, y, r, r * 0.55, '#33383a'); oval(c, x, y, r * 0.5, r * 0.27, '#141617'); };
@@ -89,9 +89,11 @@
       boat: { live(g, w, h, now) { const b = Math.sin(now / 900) * 1.6; g.save(); g.translate(0, b); oval(g, 40, 28, 42, 9, '#0c2a3366'); poly(g, '#7c3f30', -2, 8, 10, 28, 66, 28, 84, 6); poly(g, '#3a2418', 4, 9, 14, 20, 64, 20, 78, 8); box(g, 22, 10, 8, 12, '#b88656', 1); box(g, 48, 10, 8, 12, '#b88656', 1); line(g, -2, 8, 84, 6, 3, '#efe0c4'); line(g, 2, 8, -6, -6, 1.6, '#d9c08c'); g.restore(); } }
     };
 
+    Object.assign(ART, root.DecorEast({ TAU, hash, dot, oval, box, line, ring, poly, slab, leafy, bloom }));
+
     function draw(p, now) {
       const a = ART[p.look], g = pen(), w = p.w * S, h = p.h * S, up = (a.up || 0) + 8, side = (a.side || 0) + 8, W = w + side * 2, H = h + up + 12; if (!a) return;
-      if (a.paint) g.drawImage(cached('decor' + p.look + (/stone|flowers|planter|papers|leaves/.test(p.look) ? p.x + ',' + p.y : p.w + 'x' + p.h), W, H, c => { c.translate(side, up); a.paint(c, w, h, p); }), p.x * S - side, p.y * S - up, W, H);
+      if (a.paint) g.drawImage(cached('decor' + p.look + (/stone|flowers|planter|papers|leaves|grave|container|stall|pot/.test(p.look) ? p.x + ',' + p.y : p.w + 'x' + p.h), W, H, c => { c.translate(side, up); a.paint(c, w, h, p); }), p.x * S - side, p.y * S - up, W, H);
       if (a.live) { g.save(); g.translate(p.x * S, p.y * S); a.live(g, w, h, now, p); g.restore(); }
     }
     const rise = p => ART[p.look].up || 0, reach = p => ART[p.look].side || 0;
@@ -101,6 +103,9 @@
       const g = pen(), f = FACE[t.animal]; oval(g, x, y + 9, 11, 4, '#0003'); oval(g, x, y + 4, 11, 8, '#8f9390'); oval(g, x - 1, y + 2, 10, 7, done ? '#b5b8b2' : '#dfe3dc'); g.globalAlpha = done ? 0.6 : 1;
       dot(g, x - 1, y + 2, 4.6, f); dot(g, x - 4.5, y - 1.5, 2, f); dot(g, x + 2.5, y - 1.5, 2, f); dot(g, x - 2.6, y + 1.4, 0.9, '#fff'); dot(g, x + 0.8, y + 1.4, 0.9, '#fff'); g.globalAlpha = 1;
     }
+    function label(x, y, done) {
+      const g = pen(); oval(g, x, y + 11, 7, 3, '#0003'); line(g, x, y + 11, x, y - 2, 2, '#6f7f84'); g.save(); g.translate(x, y - 5); g.rotate(-0.12); box(g, -10, -6, 20, 11, done ? '#9aa8ab' : '#d5dedb', 2); line(g, -6, -2.5, 6, -2.5, 1.2, '#5b6b6f'); line(g, -6, 1.2, 2, 1.2, 1.2, '#5b6b6f'); g.restore();
+    }
     function find(x, y, t, done) { // the bag and the biscuit tin
       const g = pen(); oval(g, x, y + 12, 15, 5, '#0004');
       if (t.look === 'bag') { box(g, x - 12, y - 12, 24, 25, '#4c6f95', 6); box(g, x - 9, y - 1, 18, 12, '#6b90b5', 3); line(g, x - 5, y - 12, x + 5, y - 12, 3, '#33506e'); dot(g, x + 6, y - 6, 3, '#e0b04e'); if (done) box(g, x - 9, y - 12, 18, 5, '#1d2a38', 2); }
@@ -108,7 +113,7 @@
     }
 
     // ---- Animals
-    const FLOCKS = [[26, 47, 6, '#8f979c'], [14, 39, 5, '#8f979c'], [46, 19, 4, '#6b5238'], [12, 20, 5, '#6b5238'], [50, 63, 6, '#2f3338'], [10, 57, 4, '#6b5238'], [40, 34, 4, '#6b5238'], [33, 13, 4, '#2f3338']].map(([x, y, n, f]) => ({ x, y, n, f, gone: 0 }));
+    const FLOCKS = [[26, 47, 6, '#8f979c'], [14, 39, 5, '#8f979c'], [46, 19, 4, '#6b5238'], [12, 20, 5, '#6b5238'], [50, 63, 6, '#2f3338'], [10, 57, 4, '#6b5238'], [40, 34, 4, '#6b5238'], [33, 13, 4, '#2f3338'], [79, 24, 5, '#8f979c'], [67, 34, 4, '#2f3338'], [88, 63, 6, '#8f979c'], [69, 61, 5, '#6b5238'], [90, 54, 4, '#2f3338'], [80, 54, 5, '#6b5238'], [66, 4, 4, '#6b5238']].map(([x, y, n, f]) => ({ x, y, n, f, gone: 0 }));
     function birds(s, now, on, add) {
       FLOCKS.forEach((o, k) => {
         if (!on(o.x, o.y, 400)) { if (o.gone && now - o.gone > 15000) o.gone = 0; return; }
@@ -136,8 +141,19 @@
         if (walk) { const l = Math.sin(now / 80) * 3; g.moveTo(-8, -8); g.quadraticCurveTo(-15, -12, -14 + tail * 0.5, -19); g.stroke(); [[-6, l], [-3, -l], [5, l], [7, -l]].forEach(([a, b]) => line(g, a, -6, a + b, 0, 2.6, D)); oval(g, 0, -8, 9.5, 5, F); } else { g.moveTo(-5, -2); g.quadraticCurveTo(-14, 0, -13 + tail, -7); g.stroke(); oval(g, -1, -6, 7, 7, F); oval(g, 2, -9, 5, 6.5, F); line(g, 3, -5, 4, 0, 3, F); oval(g, 4, -6, 2.4, 4, '#e8e6de'); }
         const hx = walk ? 9 : 4, hy = walk ? -12 : -17; dot(g, hx, hy, 5.2, F); poly(g, F, hx - 5, hy - 2, hx - 4, hy - 9, hx, hy - 4); poly(g, F, hx + 5, hy - 2, hx + 4, hy - 9, hx, hy - 4); line(g, hx - 2, hy - 5, hx - 2, hy - 3, 1, D); dot(g, hx - 1.8, hy - 0.5, 1.1, '#d8d04a'); dot(g, hx + 2.4, hy - 0.5, 1.1, '#d8d04a'); dot(g, hx + 0.4, hy + 1.6, 0.8, '#c9787a'); g.restore(); });
     }
-    function butterflies(s, now, on, add) { if (s.clock > 220) return; [[10, 33], [39, 18], [45, 18], [40, 7], [38, 32], [47, 32], [37, 41], [24, 26]].forEach(([x, y], k) => { if (on(x, y, 60)) for (let i = 0; i < 2; i++) { const t = now / 900 + k * 2 + i * 3, X = (x + Math.sin(t * 0.7) * 1.3) * S, Y = (y + Math.cos(t * 0.9) * 0.5) * S, f = Math.abs(Math.sin(now / 70 + i)) * 4.5 + 1; add(Y / S + 0.6, () => { const g = pen(), c = ['#f0d060', '#e8a0a8', '#f0f0e4', '#8fb3e0'][(k + i) % 4], b = Y - 20 - Math.sin(t * 2.2) * 8; oval(g, X - f / 2, b, f, 3.6, c, 0.5); oval(g, X + f / 2, b, f, 3.6, c, -0.5); line(g, X, b - 3, X, b + 3, 1.2, '#33271c'); }); } }); }
-    const animals = (s, now, on, add) => { birds(s, now, on, add); ducks(now, on, add); minister(s, now, on, add); butterflies(s, now, on, add); };
-    return { draw, rise, reach, stone, find, animals, has: look => !!ART[look] };
+    function butterflies(s, now, on, add) { if (s.clock > 220) return; [[10, 33], [39, 18], [45, 18], [40, 7], [38, 32], [47, 32], [37, 41], [24, 26], [75, 50], [66, 34], [68, 61], [76, 66], [66, 4], [88, 28]].forEach(([x, y], k) => { if (on(x, y, 60)) for (let i = 0; i < 2; i++) { const t = now / 900 + k * 2 + i * 3, X = (x + Math.sin(t * 0.7) * 1.3) * S, Y = (y + Math.cos(t * 0.9) * 0.5) * S, f = Math.abs(Math.sin(now / 70 + i)) * 4.5 + 1; add(Y / S + 0.6, () => { const g = pen(), c = ['#f0d060', '#e8a0a8', '#f0f0e4', '#8fb3e0'][(k + i) % 4], b = Y - 20 - Math.sin(t * 2.2) * 8; oval(g, X - f / 2, b, f, 3.6, c, 0.5); oval(g, X + f / 2, b, f, 3.6, c, -0.5); line(g, X, b - 3, X, b + 3, 1.2, '#33271c'); }); } }); }
+    const DEER = [[74, 63], [91, 29], [62, 33], [96, 68]].map(([x, y]) => ({ x, y, gone: 0 }));
+    function deer(s, now, on, add) { // shy: they watch first, then they run
+      DEER.forEach((o, k) => {
+        if (!on(o.x, o.y, 700)) { if (o.gone && now - o.gone > 20000) o.gone = 0; return; }
+        const d = Math.hypot(s.p.x - o.x, s.p.y - o.y); if (!o.gone && (d < (s.p.running ? 8 : s.p.sneaking ? 2 : 4.5) || s.z.some(z => Math.hypot(z.x - o.x, z.y - o.y) < 2))) { o.gone = now; o.dir = o.x < s.p.x ? -1 : 1; }
+        const t = o.gone ? (now - o.gone) / 1000 : 0; if (t > 2.4) return;
+        const x = o.x * S + (o.dir || 0) * t * 330, y = o.y * S - t * 20, hop = o.gone ? Math.abs(Math.sin(t * 8)) * 16 : 0, f = o.gone ? o.dir : s.p.x > o.x ? 1 : -1, watch = d < 8, l = o.gone ? Math.sin(t * 16) * 9 : 0, F = '#a87345', D = '#7d5230';
+        add(y / S, () => { const g = pen(); g.globalAlpha = Math.min(1, (2.4 - t) * 3); oval(g, x, y + 1, 17, 5, '#0003'); g.save(); g.translate(x, y - hop); g.scale(f, 1); [[-10, l], [-7, -l], [8, l], [11, -l]].forEach(([a, b], i) => line(g, a, -14, a + b, 0, 3, i % 2 ? F : D)); oval(g, 0, -19, 15, 8, F); oval(g, 2, -15, 11, 4, '#c99a6b'); for (let i = 0; i < 5; i++) dot(g, -8 + i * 4, -22 + i % 2 * 3, 1.2, '#f0dcb8'); oval(g, -15, -20, 4, 3, WHITE);
+          const up = watch || o.gone, hx = up ? 19 : 22, hy = up ? -39 : -7 + Math.sin(now / 500) * 1.5; line(g, 11, -21, hx - 2, hy + 3, 6, F); oval(g, hx + 2, hy, 6.5, 4.2, F, up ? 0.15 : 0.9); dot(g, hx + 8, hy + (up ? 1 : 5), 1.5, '#2b1d14'); dot(g, hx + 2, hy - 1, 1.1, '#111'); oval(g, hx - 4, hy - 5, 5, 2.2, D, up ? -0.7 : 0.2); if (k === 0) { line(g, hx - 1, hy - 4, hx - 4, hy - 16, 1.8, '#d9c9a8'); line(g, hx - 3, hy - 10, hx + 3, hy - 15, 1.6, '#d9c9a8'); } g.restore(); g.globalAlpha = 1; });
+      });
+    }
+    const animals = (s, now, on, add) => { deer(s, now, on, add); birds(s, now, on, add); ducks(now, on, add); minister(s, now, on, add); butterflies(s, now, on, add); };
+    return { draw, rise, reach, stone, label, find, animals, has: look => !!ART[look] };
   };
 })(globalThis);

@@ -4,7 +4,8 @@ Play once without reading the report; it has spoilers. Note the time when you st
 
 **While playing**
 - [ ] I knew what to do first without help.
-- [ ] Wandering the west side was fun before I had a reason to.
+- [ ] Wandering was fun before I had a reason to, on both sides of the creek.
+- [ ] By the end I had some idea who I.V. is.
 - [ ] I noticed the painted stones and wanted to find more.
 - [ ] I liked finding people, and could tell them apart.
 - [ ] Planting and picking was easy to follow.
