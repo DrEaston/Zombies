@@ -36,31 +36,53 @@
     while (box.children.length > 4) box.firstChild.remove();
     setTimeout(() => d.remove(), 2800);
   }
+  // Text where [X] becomes a drawn key.
+  function keyed(e, text) { e.replaceChildren(...text.split(/(\[[^\]]+\])/).filter(Boolean).map(t => t[0] === '[' ? el('kbd', t.slice(1, -1)) : t)); return e; }
   function keys(c) {
-    const k = el('div', null, 'keys');
-    [['WASD or arrows', 'Move'], ['Shift', 'Run. Fast, but they hear it'], ['C (hold)', 'Sneak. In tall grass you are hidden'], ['E', 'Pick, read, open, cook. Hold to search'],
-      ['Space', 'Shove them back'], ['Q', 'Throw a rattle can as a distraction'], ['Click an item', 'Eat or use it'], ['J / P / M', 'Journal / pause / sound']]
-      .forEach(([a, b]) => k.append(el('b', a), el('span', b)));
-    c.append(k);
+    [['Getting around', [['[W] [A] [S] [D]', 'Walk (arrow keys work too)'], ['[E]', 'Pick, read, open or cook whatever is circled. Hold it to search']]],
+      ['Staying alive', [['Click food in your bag', 'Eat it when Hunger runs low'], ['Any stove or fire', 'Cook better meals, and save']]],
+      ['When they see you', [['[Shift]', 'Run. Uses Stamina, and it is loud'], ['[Space]', 'Shove them back'], ['[C]', 'Hold to sneak. In tall grass they cannot see you'], ['[Q]', 'Throw a rattle can to draw them away']]]]
+      .forEach(([head, rows]) => {
+        const k = el('div', null, 'keys'); c.append(el('h3', head));
+        rows.forEach(([a, b]) => k.append(keyed(el('b'), a), el('span', b))); c.append(k);
+      });
   }
-  function start(state) { s = state; bagSeen = ''; calmSeen = false; resume(); }
+  function goalList(box, hints) {
+    const list = Sim.goals(s), now = list.findIndex(g => !g.done);
+    list.forEach((g, i) => {
+      const row = el('div', null, 'goal' + (g.done ? ' done' : i === now ? ' now' : ''));
+      row.append(el('span', g.done ? '✓' : '○'), el('span', g.text));
+      if (hints && i === now) row.append(keyed(el('span', null, 'hint'), g.hint));
+      box.append(row);
+    });
+    return box;
+  }
+  function start(state) { $('tip').hidden = true; goalSeen = ''; s = state; bagSeen = ''; calmSeen = false; resume(); }
   const fresh = () => start(Sim.create({ seed: Date.now() % 100000 + 1 }));
   function fromSave() { let c; try { c = Sim.load(store.get()); } catch (e) { toast('That save could not be read, so this is a new game.'); return fresh(); } start(c); }
 
   function title() {
     show(c => {
-      c.append(el('h1', 'Zombie Game'), el('p', 'Day 41. The street is quiet and the cupboards are nearly bare. Find food, cook when you can, and see what is left of the neighborhood.\n\nThe infected are still people. You can shove them away, hide, or lead them off, but you cannot kill them.'));
-      keys(c);
+      c.append(el('h1', 'Zombie Game'), el('p', 'Day 41. The street is quiet and your cupboards are nearly bare. Stay fed, keep clear of the infected, and find out what happened.\n\nThey are still people. You can shove them, hide, or lead them off, but you cannot kill them.'));
       if (store.get()) button(c, 'Continue', fromSave);
-      button(c, 'New game', fresh);
+      button(c, 'New game', briefing);
     });
   }
+  function briefing() {
+    s = Sim.create({ seed: Date.now() % 100000 + 1 });
+    show(c => {
+      c.append(el('h2', 'Your goals'), goalList(el('div', null, 'goals')),
+        el('p', 'This list stays at the top right, with a hint for the next one. Do them in any order, or just wander.'));
+      button(c, 'Start', () => start(s));
+      c.append(el('h2', 'Controls')); keys(c);
+    }, () => start(s));
+  }
   function pause() {
-    show(c => { c.append(el('h2', 'Paused')); keys(c); button(c, 'Back to the game', resume); if (store.get()) button(c, 'Load last rest', fromSave); button(c, 'Start over', fresh); }, resume);
+    show(c => { c.append(el('h2', 'Paused'), goalList(el('div', null, 'goals'), true)); keys(c); button(c, 'Back to the game', resume); if (store.get()) button(c, 'Load last rest', fromSave); button(c, 'Start over', fresh); }, resume);
   }
   function journal() {
     show(c => {
-      c.append(el('h2', 'Journal'));
+      c.append(el('h2', 'Goals'), goalList(el('div', null, 'goals'), true), el('h2', 'Notes'));
       if (!s.journal.length) c.append(el('p', 'Nothing yet. Notes you read are kept here.'));
       s.journal.forEach(id => { const n = map.things[id]; c.append(el('b', n.title), el('p', n.text)); });
       button(c, 'Close', resume);
@@ -106,7 +128,7 @@
     say(e) { toast(e.text); },
     open(e) { toast(e.text); beep(180, 90, 0.3, 'square'); },
     hurt() { beep(160, 60, 0.25, 'sawtooth', 0.09); },
-    spotted() { beep(110, 75, 0.5, 'sawtooth', 0.05); },
+    spotted() { beep(110, 75, 0.5, 'sawtooth', 0.05); tip('seen', 'It has seen you! [Space] shoves it back. [Shift] runs.'); },
     shove() { beep(240, 120, 0.1, 'triangle', 0.08); },
     can() { beep(1400, 700, 0.35, 'square', 0.04); },
     calm() { if (!calmSeen) { calmSeen = true; toast('They have stopped. They are looking at the flowers.'); } },
@@ -121,14 +143,40 @@
   };
   function events() { for (const e of s.events.splice(0)) if (on[e.type]) on[e.type](e); }
 
-  const ASK = { note: () => 'E: read', stove: () => 'E: cook and rest', gate: () => 'E: try the door', bench: () => 'E: look closer',
-    plant: t => 'E: pick ' + ITEMS[t.item].name.toLowerCase(), box: t => 'Hold E: search ' + t.look };
+  const ASK = { note: () => '[E] Read', stove: () => '[E] Cook and save', gate: t => Sim.has(s, t.needs) ? '[E] Use the ' + ITEMS[t.needs].name.toLowerCase() : '[E] Try the door', bench: () => '[E] Look closer',
+    plant: t => '[E] Pick ' + ITEMS[t.item].name.toLowerCase(), box: t => 'Hold [E] Search the ' + t.look };
+
+  // Help that turns up once, when it is first useful.
+  let tipTimer = 0, goalSeen = '', askSeen = '';
+  function tip(id, text) {
+    if (s.tips[id]) return;
+    s.tips[id] = true; keyed($('tip'), text); $('tip').hidden = false;
+    clearTimeout(tipTimer); tipTimer = setTimeout(() => { $('tip').hidden = true; }, 6500);
+  }
+  function tips() {
+    const p = s.p;
+    tip('move', 'Walk with [W] [A] [S] [D]. Press [E] to use whatever is circled.');
+    if (p.hunger < 50 && Object.keys(s.bag).some(k => ITEMS[k].food)) tip('eat', 'You are getting hungry. Click food in your bag to eat it.');
+    if (p.health < 60 && (s.bag.bandage || s.bag.sunleaf || s.bag.tea)) tip('heal', 'You are hurt. Click a bandage, sunleaf or tea in your bag.');
+    if (map.get(Math.floor(p.x), Math.floor(p.y)) === map.T.TALL) tip('grass', 'Tall grass. Hold [C] to sneak and they cannot see you.');
+    if (s.bag.can && s.time > 8) tip('can', 'You have a rattle can. [Q] throws it the way you face, and they go to the noise.');
+    if (p.tired) tip('tired', 'Out of breath. Walk for a moment to get your stamina back.');
+  }
+  function showGoals() {
+    const now = JSON.stringify(Sim.goals(s));
+    if (now === goalSeen) return;
+    const before = goalSeen ? JSON.parse(goalSeen) : []; goalSeen = now;
+    if (playing) JSON.parse(now).forEach((g, i) => { if (g.done && before[i] && !before[i].done) { toast('✓ ' + g.text); beep(600, 900, 0.25); } });
+    const box = $('goals'); box.replaceChildren(el('b', 'Goals')); goalList(box, true);
+  }
   function hud() {
     const p = s.p;
     ['health', 'hunger', 'stamina'].forEach(k => { $(k).style.width = p[k] + '%'; $(k).parentNode.classList.toggle('low', p[k] < 25 && k !== 'stamina'); });
     $('state').textContent = p.hidden ? 'Hidden' : p.sneaking ? 'Sneaking' : p.tired ? 'Out of breath' : p.hunger <= 0 ? 'Starving' : p.full > 0 ? 'Well fed' : '';
     const t = s.target != null && map.things[s.target];
-    $('prompt').textContent = t ? ASK[t.kind](t) : '';
+    const ask = t ? ASK[t.kind](t) : '';
+    if (ask !== askSeen) keyed($('prompt'), askSeen = ask);
+    showGoals();
     const now = JSON.stringify(s.bag);
     if (now === bagSeen) return;
     bagSeen = now;
@@ -168,12 +216,14 @@
         sprint: held('ShiftLeft', 'ShiftRight'), sneak: held('KeyC'), hold: held('KeyE'), press: press.KeyE, shove: press.Space, throw: press.KeyQ
       }, 1 / 60);
       press = {};
+      tips();
       events();
     }
     hud();
     Draw.frame(canvas, s, now);
     requestAnimationFrame(loop);
   }
+  keyed($('help'), '[E] use  [Shift] run  [Space] shove  [C] sneak  [Q] throw can  [J] goals and notes  [P] pause');
   title(); requestAnimationFrame(loop);
   window.Game = { get state() { return s; }, get playing() { return playing; } }; // for checking from the console
 })();

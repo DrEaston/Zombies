@@ -20,7 +20,7 @@
     const building = (name, x, y, w, h, floor, doors, color) => {
       rect(x, y, w, h, floor); ring(x, y, w, h, T.WALL);
       doors.forEach(([dx, dy]) => set(dx, dy, floor));
-      buildings.push({ name, x, y, w, h, color });
+      buildings.push({ name, x, y, w, h, color, doors });
     };
 
     // Ground
@@ -143,6 +143,17 @@
       }
     });
 
+    // Furniture: solid, only for looks. [look, x, y, width, height]
+    const props = [['table', 12, 28, 1, 1], ['bed', 9, 30, 2, 1], ['sofa', 40, 29, 2, 1], ['table', 42, 26, 1, 1], ['aisle', 13, 47, 3, 1], ['aisle', 18, 42, 3, 1],
+      ['bed', 37, 44, 2, 1], ['table', 39, 46, 1, 1], ['sofa', 43, 48, 2, 1], ['bed', 70, 43, 2, 1], ['bed', 70, 45, 2, 1], ['pallet', 88, 46, 2, 1], ['pallet', 92, 48, 2, 1],
+      ['desk', 75, 16, 2, 1], ['desk', 81, 14, 2, 1], ['desk', 83, 18, 2, 1], ['desk', 89, 17, 2, 1], ['desk', 90, 7, 2, 1]
+    ].map(([look, x, y, w, h]) => ({ look, x, y, w, h }));
+    props.forEach(p => { for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) solids.add((p.y + j) * W + p.x + i); });
+
+    const signs = [[26, 33, ['Allotments ↑', 'Car park ↓']], [18, 38, ['Corner market ↓']], [34, 16, ['Allotments ↑', 'Footbridge →']], [54, 39, ['BRIDGE OUT', 'Crossings ↑ ↓']],
+      [33, 58, ['Orchard →', 'Woods ←']], [79, 34, ['Institute ↑', '← Clinic   Depot →', 'Orchard ↓']]].map(([x, y, lines]) => ({ x, y, lines }));
+    signs.forEach(s => { if (get(s.x, s.y) === T.TREE) set(s.x, s.y, T.GRASS); });
+
     const areas = [
       ['Your house', 8, 24, 11, 9], ['The allotments', 36, 4, 17, 8], ['Playground', 6, 6, 16, 11],
       ['Blue house', 37, 23, 12, 9], ['Corner market', 7, 40, 17, 10], ['Brick house', 35, 42, 13, 9],
@@ -154,7 +165,7 @@
     const infected = [[10, 10], [18, 13], [40, 27], [12, 45], [20, 43], [17, 48], [28, 46], [42, 46], [21, 60], [40, 64], [46, 62], [49, 69],
       [52, 36], [68, 43], [73, 42], [75, 36], [82, 40], [90, 45], [91, 49], [78, 29], [87, 27], [70, 65], [84, 62], [83, 12], [75, 19]];
 
-    return { W, H, T, tiles, get, buildings, things, solids, areas, infected, start: { x: 13.5, y: 29.5 },
+    return { W, H, T, tiles, get, buildings, things, solids, props, signs, areas, infected, start: { x: 13.5, y: 29.5 },
       bloom: { x: 61, y: 6, w: 12, h: 15 }, solidTile, opaqueTile, hash };
   }
   root.World = { build, T, W, H };

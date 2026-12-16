@@ -12,20 +12,25 @@ Plain HTML, canvas and JavaScript, with no libraries or build step. It opens by 
 - Five plants that regrow, 26 things to search, four recipes, and hunger, health and stamina.
 - 25 infected who see, hear, chase and lose track of you. You can run, hide, shove or distract them, never kill them.
 - The Halden Institute has two ways in, each needing a different item, then an inner door that needs a car battery. Notes around the map hint at all three.
+- A goals checklist with a hint for the next one, tips that appear when first useful, and signposts. Goals can be done in any order.
 - The mystery: the infected go calm near the teal-flowered tomatoes.
 
 ## What was checked
 
 - The tests in `tests/index.html` cover the rules, that every item can be reached, and both routes to the ending.
 - A scripted player finished the game in a browser using key presses, with the infected active.
-- **No person has playtested it.** Whether it is fun, fair or the right difficulty is unknown.
+- **No full playtest yet.** Curtis has tried the first version briefly. Whether it is fun, fair or the right difficulty is unknown.
 - **Length is a guess.** Walking to everything takes about 13 minutes in the tests, but someone who already knows the route can finish in a little over a minute. A first run should land somewhere between.
+
+## Changed after first feedback
+
+Curtis said it looked good but a little bland, that the instructions were unclear, and that there was no list of goals at the start. The art was redrawn and the goals, tips and signposts added.
 
 ## Known limits
 
 - Keyboard and desktop only.
 - The infected steer simply and can get caught on corners.
-- Placeholder shapes and beeps; no music.
+- Art is drawn in code and sound is simple beeps; no music.
 - Time stops while you cook or read.
 
 ## Open questions

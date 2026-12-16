@@ -47,6 +47,8 @@
       done: {},      // searched boxes, read notes, opened gates
       grown: {},     // plant id -> time it is ripe again
       seen: {},      // areas visited
+      tried: {},     // locked doors found
+      tips: {},      // help already shown
       journal: [],
       search: null,
       noise: null,
@@ -119,7 +121,7 @@
     } else if (t.kind === 'stove') emit(s, 'stove', {});
     else if (t.kind === 'gate') {
       if (has(s, t.needs)) { s.done[t.id] = true; if (t.needs === 'battery') give(s, 'battery', -1); emit(s, 'open', { text: { crowbar: 'The boards come away.', keycard: 'The reader blinks green.', battery: 'The lights flicker on and the door slides back.' }[t.needs] }); if (t.needs === 'crowbar') s.noise = { x: s.p.x, y: s.p.y, r: 8, t: 1 }; }
-      else emit(s, 'say', { text: t.text });
+      else { s.tried[t.id] = true; emit(s, 'say', { text: t.text }); }
     } else if (t.kind === 'bench') { if (!s.won) { s.won = true; emit(s, 'discovery', {}); } else emit(s, 'say', { text: 'The seedlings are still warm under the lamp.' }); }
   }
 
@@ -274,14 +276,31 @@
     if (p.health <= 0) { p.health = 0; s.over = true; emit(s, 'died', { starved: p.hunger <= 0 }); }
   }
 
+  // The goals, in a sensible order. They can be done in any order and nothing is locked behind them.
+  const boxes = map.things.filter(t => t.kind === 'box');
+  const inner = gates.find(t => t.needs === 'battery'), outer = gates.filter(t => t !== inner);
+  const CLUES = 4;
+  function goals(s) {
+    const searched = boxes.some(t => s.done[t.id]), inside = outer.some(t => s.done[t.id]);
+    return [
+      { text: 'Search your house for supplies', done: searched, hint: 'Hold [E] next to the cupboard in the corner.' },
+      { text: 'Forage something fresh', done: s.stats.picked > 0, hint: 'The allotments are growing. Go right along the road, then up. Follow the signposts.' },
+      { text: 'Cook a meal', done: s.stats.cooked > 0, hint: RECIPES.some(r => canCook(s, r)) ? 'You have what you need. Use any stove or campfire; you have a stove at home.' : 'Press [E] at any stove or campfire to see what each recipe needs.' },
+      { text: 'Find out what happened here (' + Math.min(CLUES, s.journal.length) + '/' + CLUES + ' notes)', done: s.journal.length >= CLUES || s.won, hint: 'Look for pages of paper, indoors and out. [J] shows the ones you have read.' },
+      { text: 'Get into the Halden Institute', done: inside || s.won, hint: outer.some(t => s.tried[t.id]) && !outer.some(t => has(s, t.needs)) ? outer.filter(t => s.tried[t.id]).map(t => t.needs === 'crowbar' ? 'The front is boarded up: find something to pry with.' : 'The greenhouse door needs a pass: who had one?').join(' ')
+        : outer.some(t => has(s, t.needs)) ? outer.filter(t => has(s, t.needs)).map(t => t.needs === 'crowbar' ? 'Your crowbar will open the boarded front doors.' : 'Your pass opens the door inside the greenhouse.').join(' ') : 'It is across the creek, to the north-east. There is more than one way in.' },
+      { text: 'Discover what they were working on', done: s.won, hint: s.done[inner.id] ? 'The inner room is open. Look inside.' : s.tried[inner.id] ? (has(s, 'battery') ? 'Connect your car battery to the inner door.' : 'The inner door has no power: find a car battery.') : 'Search the Institute.' }
+    ];
+  }
+
   function save(s) { const c = JSON.parse(JSON.stringify(s)); c.events = []; return JSON.stringify(c); }
   function load(text) {
     const s = JSON.parse(text);
     if (!s || !s.p || !s.z || !s.bag) throw new Error('bad save');
-    s.events = []; s.over = false;
+    s.events = []; s.over = false; s.tried = s.tried || {}; s.tips = s.tips || {};
     s.p.health = Math.max(50, s.p.health); s.p.hunger = Math.max(40, s.p.hunger);
     return s;
   }
 
-  root.Sim = { map, TUNE, ITEMS, RECIPES, create, step, use, cook, canCook, nearest, centre, usable, blocked, sees, save, load, has, give };
+  root.Sim = { goals, map, TUNE, ITEMS, RECIPES, create, step, use, cook, canCook, nearest, centre, usable, blocked, sees, save, load, has, give };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

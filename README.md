@@ -15,7 +15,7 @@ Download or clone this repository and open `index.html` in a desktop browser. No
 | Space | Shove |
 | Q | Throw a rattle can to draw them away |
 | Click an item | Eat or use it |
-| J / P / M | Journal / pause / sound |
+| J / P / M | Goals and notes / pause / sound |
 
 Cooking fires save your progress in that browser. If you go down, you return to the last fire.
 

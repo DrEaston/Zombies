@@ -83,7 +83,15 @@
       map.things.forEach(t => { if (t.kind !== 'gate') { s.p.hunger = 80; go(s, t); if (t.kind === 'box' || t.kind === 'note') ok(s.done[t.id], 'nothing happened at ' + t.kind + ' ' + t.id); } });
       note += 'Visiting everything: ' + Math.round(s.time / 60) + ' min.';
     },
-    'locked doors stay shut without the right tool'() { const s = quiet(), t = gate('keycard'); go(s, t); ok(!s.done[t.id] && took(s, 'say'), 'door opened'); },
+    'locked doors stay shut without the right tool, and are remembered'() { const s = quiet(), t = gate('keycard'); go(s, t); ok(!s.done[t.id] && took(s, 'say'), 'door opened'); ok(Sim.load(Sim.save(s)).tried[t.id], 'forgotten'); },
+    'goals start open, always have a hint, and all get ticked by playing'() {
+      const s = quiet(), left = () => Sim.goals(s).filter(g => !g.done).length;
+      ok(left() === 6, 'some goals start done'); ok(Sim.goals(s).every(g => g.hint), 'a goal has no hint');
+      go(s, boxWith('battery')); go(s, map.things.find(t => t.item === 'tomato')); ok(left() === 4, 'search or forage not ticked');
+      s.bag = Object.assign(s.bag, RECIPES[0].needs); Sim.cook(s, RECIPES[0].makes); ok(left() === 3, 'cooking not ticked');
+      map.things.filter(t => t.kind === 'note').slice(0, 4).forEach(t => go(s, t)); ok(left() === 2, 'notes not ticked');
+      go(s, boxWith('keycard')); go(s, gate('keycard')); ok(left() === 1, 'getting in not ticked'); go(s, gate('battery')); go(s, bench); ok(left() === 0, 'ending not ticked');
+    },
     'picking a plant pays once, then it regrows'() {
       const s = quiet(), t = map.things.find(x => x.item === 'tomato'); go(s, t);
       ok(Sim.has(s, 'tomato') >= 1, 'nothing picked'); ok(!Sim.usable(s, t), 'still ripe'); s.time += TUNE.regrow + 1; ok(Sim.usable(s, t), 'never regrows');
