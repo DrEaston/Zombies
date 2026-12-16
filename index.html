@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zombie Game (working title)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud">
+  <div id="bars">
+    <div class="bar"><span>Health</span><i id="health"></i></div>
+    <div class="bar"><span>Hunger</span><i id="hunger"></i></div>
+    <div class="bar"><span>Stamina</span><i id="stamina"></i></div>
+    <div id="state"></div>
+  </div>
+  <div id="area"></div>
+  <div id="toasts"></div>
+  <div id="prompt"></div>
+  <div id="bag"></div>
+  <div id="help">WASD move · Shift run · C sneak · E use · Space shove · Q throw can · J journal · P pause · M sound</div>
+</div>
+<div id="panel" hidden><div id="card" role="dialog" aria-modal="true"></div></div>
+<script src="src/world.js"></script>
+<script src="src/sim.js"></script>
+<script src="src/draw.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>
