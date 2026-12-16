@@ -48,6 +48,16 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 7px; margin: 0 3px; b
 #card button { margin: 0 8px 8px 0; padding: 10px 16px; border: 0; border-radius: 5px; background: #2f5647; color: #fff; font: inherit; cursor: pointer; }
 #card button:disabled { background: #b9b299; color: #5b5747; cursor: default; }
 #card button:focus-visible, #bag button:focus-visible { outline: 3px solid #d98a2b; }
+#day { font-weight: 600; margin-top: 6px; }
+#card .pick { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+#card .pick button { margin: 0; padding: 7px 10px; background: #d8cdac; color: #2b2a22; font-size: 15px; }
+#card .pick button[aria-pressed=true] { background: #2f5647; color: #fff; }
+#card .pick button:disabled { opacity: .45; }
+#card .wide { overflow-x: auto; margin: 0 0 14px; }
+#card table { border-collapse: collapse; font-size: 15px; width: 100%; }
+#card th, #card td { padding: 6px 8px; border: 1px solid #cbbf9f; text-align: left; vertical-align: top; }
+#card tr.safe th, #card tr.safe td { background: #d5e2c0; }
+#card tr.turned th, #card tr.turned td { background: #ecd0c0; }
 #card .recipe { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #cbbf9f; }
 #card .recipe button { margin: 0; }
 #card .recipe small { display: block; color: #5f5a48; }
