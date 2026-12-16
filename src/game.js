@@ -77,8 +77,8 @@
       c.append(el('h2', 'Controls')); keys(c);
     }, () => start(s));
   }
-  function pause() {
-    show(c => { c.append(el('h2', 'Paused'), goalList(el('div', null, 'goals'), true)); keys(c); button(c, 'Back to the game', resume); if (store.get()) button(c, 'Load last save', fromSave); button(c, 'Start over', fresh); }, resume);
+  function pause(why) {
+    show(c => { c.append(el('h2', 'Paused'), el('p', typeof why === 'string' ? why : ''), goalList(el('div', null, 'goals'), true)); keys(c); button(c, 'Back to the game', resume); if (store.get()) button(c, 'Load last save', fromSave); button(c, 'Start over', fresh); }, resume);
   }
   function journal() {
     show(c => {
@@ -136,7 +136,7 @@
     ids.forEach(i => { const k = s.people[i].likes; plates[i] = 'none'; if (left(k) > 0) plates[i] = k; });
     ids.forEach(i => { if (plates[i] === 'none') plates[i] = colony.PLATES.slice().sort((a, b) => left(b) - left(a)).find(k => left(k) > 0) || 'none'; });
     const draw = () => show(c => {
-      c.append(el('h2', 'Supper'), el('p', ids.length ? 'Choose what goes on each plate. Anyone who gets a favorite works harder tomorrow. Then everyone sleeps.' : 'It is only you tonight. You eat a little, and sleep. Bring people home and you can cook for them here.'));
+      c.append(el('h2', 'Supper'), el('p', ids.length ? 'Choose what goes on each plate. Anyone who gets a favorite works harder tomorrow. You eat with them, then everyone sleeps.' : 'It is only you tonight. You eat a little, and sleep. Bring people home and you can cook for them here.'));
       ids.forEach(i => {
         const row = el('div', null, 'recipe'), info = el('div'), pick = el('div', null, 'pick');
         info.append(el('b', people[i].name), el('small', 'Likes ' + ITEMS[s.people[i].likes].many));
@@ -204,7 +204,11 @@
     say(e) { toast(e.text); },
     open(e) { toast(e.text); beep(180, 90, 0.3, 'square'); },
     hurt() { beep(160, 60, 0.25, 'sawtooth', 0.09); },
-    spotted() { beep(110, 75, 0.5, 'sawtooth', 0.05); tip('seen', 'It has seen you! [Space] shoves it back. [Shift] runs.'); },
+    noticed() { beep(150, 130, 0.3, 'triangle', 0.05); tip('noticed', 'One has stopped to look at you. Back away or get behind something before it makes up its mind.'); },
+    spotted() { beep(110, 75, 0.5, 'sawtooth', 0.05); tip('seen', 'It is coming. They are slow: you can walk away from one, as long as nothing is in your way.'); },
+    held() { beep(130, 70, 0.4, 'sawtooth', 0.07); tip('held', 'It has hold of you! Press [Space] to shove free before it hurts.'); },
+    alarm(e) { store.set(e.before); tip('alarm', 'The alarm! They are all coming to it. Get away from the car.'); },
+    honk() { beep(700, 690, 0.35, 'square', 0.05); },
     shove() { beep(240, 120, 0.1, 'triangle', 0.08); },
     can() { beep(1400, 700, 0.35, 'square', 0.04); },
     planted(e) { toast(e.text); beep(260, 420, 0.15, 'triangle'); },
@@ -228,7 +232,7 @@
     table: () => s.raid ? '' : '[E] Serve supper and end the day', person: t => '[E] Talk to ' + people[t.who].name, look: t => '[E] Look at the ' + t.look,
     mate: t => s.people[t.who].fate === 'turned' ? '[E] Look through ' + people[t.who].name + '’s things' : '[E] Talk to ' + people[t.who].name,
     bed: t => { const b = s.beds[t.id], n = colony.ripeIn(s, t); return !b ? '[E] Plant something' : n ? ITEMS[b.k].name + ': ripe in ' + n + (n > 1 ? ' nights' : ' night') : '[E] Pick ' + ITEMS[b.k].many; },
-    plant: t => '[E] Pick ' + ITEMS[t.item].name, box: t => 'Hold [E] Search the ' + t.look };
+    plant: t => '[E] Pick ' + ITEMS[t.item].name, box: t => t.loot.battery ? 'Hold [E] Pull the battery (the alarm light is blinking)' : 'Hold [E] Search the ' + t.look };
 
   // Help that turns up once, when it is first useful.
   let tipTimer = 0, goalSeen = '', askSeen = '';
@@ -262,7 +266,7 @@
     $('day').textContent = 'Day ' + (40 + s.day) + ', ' + (s.raid ? 'night' : k < 0.3 ? 'morning' : k < 0.65 ? 'afternoon' : k < 1 ? 'evening' : 'night');
     $('state').textContent = p.hidden ? 'Hidden' : p.sneaking ? 'Sneaking' : p.tired ? 'Out of breath' : p.hunger <= 0 ? 'Starving' : p.full > 0 ? 'Well fed' : '';
     const t = s.target != null && map.things[s.target];
-    const ask = t ? ASK[t.kind](t) : '';
+    const ask = p.held > 0 ? '[Space] Shove free!' : t ? ASK[t.kind](t) : '';
     if (ask !== askSeen) keyed($('prompt'), askSeen = ask);
     showGoals();
     const now = JSON.stringify(s.bag);
@@ -293,8 +297,12 @@
   addEventListener('keyup', e => { down[e.code] = false; });
   addEventListener('blur', () => { if (playing) pause(); });
 
+  let touched = performance.now(); // stepping away pauses the game, so nobody starves while you make tea
+  ['keydown', 'keyup', 'pointermove', 'pointerdown'].forEach(k => addEventListener(k, () => { touched = performance.now(); }));
   const held = (...k) => k.some(c => down[c]);
   function loop(now) {
+    if (!playing) touched = now;
+    else if (now - touched > 30000 && !s.raid && !s.alarm && !Object.values(down).some(Boolean)) pause('You stepped away, so the game stopped the clock.');
     spare += Math.min(0.1, (now - last) / 1000 || 0); last = now;
     while (spare >= 1 / 60) {
       spare -= 1 / 60;

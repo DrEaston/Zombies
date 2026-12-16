@@ -21,6 +21,15 @@ Someone in a white coat wanders the map from the start. The game never points th
 
 The protective tomato is not fixed. The game picks it at the attack, from the kinds that separate the safe from the turned in what the player actually served. So the player's own choices cause it, it changes between games, and nobody can look it up. If everyone always eats the same thing, the household swaps plates so there is something to compare. The tea and the rain barrel always fit too, until the lab's files rule them out.
 
+## Zombies and pace
+
+After trying it, Curtis found it hard to do anything without being attacked, and hard to get away. So:
+
+- They stop and stare before they come, are slower than a walk by day, and grab before they hurt. Space always breaks a grab. They are quicker and see farther at night.
+- Streets are quieter. The market, clinic, car park and Institute are the crowded places, and the Institute fills up more after the attack.
+- Pressure comes at chosen moments. Pulling the car battery sets off an alarm that draws a crowd; notes warn about it, and going down returns you to just before it.
+- Hunger drains half as fast, and you eat at supper. The game pauses after 30 seconds without input, except during the alarm or the attack.
+
 ## What was checked
 
 - The tests in `tests/index.html` cover the rules, and play 400 different households to check that the notebook leaves three ideas at home and exactly one after the lab.

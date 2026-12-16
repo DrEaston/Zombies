@@ -15,7 +15,7 @@
       const order = STRAINS.slice();
       for (let i = 2; i > 0; i--) { const j = Math.floor(rnd(s) * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
       Object.assign(s, {
-        phase: 'grow', day: 1, clock: 0, order, secret: null, raid: null, powered: false, tested: 0, ruled: [],
+        quiet: !!noInfected, alarm: null, phase: 'grow', day: 1, clock: 0, order, secret: null, raid: null, powered: false, tested: 0, ruled: [],
         people: people.map(() => ({ home: false, fate: '', likes: null, chats: 0 })),
         beds: {}, kinds: {}, planted: 0, harvests: 0, fed: 0, lanyard: false, out: {}, meals: [], habits: null, facts: {}
       });
@@ -76,6 +76,7 @@
 
     function supper(s, plates) {
       if (s.raid || s.over) return false;
+      if (s.alarm) endAlarm(s);
       const ids = home(s), served = {};
       if (PLATES.some(k => ids.filter(i => plates[i] === k).length > has(s, k))) return false;
       ids.forEach(i => { served[i] = PLATES.includes(plates[i]) ? plates[i] : 'none'; if (served[i] !== 'none') give(s, served[i], -1); });
@@ -94,7 +95,7 @@
     function dawn(s, news, quiet) {
       const p = s.p, last = s.meals[s.meals.length - 1], lines = news ? [news] : [];
       s.day++; s.clock = 0; s.time += 200;
-      Object.assign(p, { x: map.start.x, y: map.start.y, health: Math.min(100, p.health + 40), hunger: Math.max(25, p.hunger - 12), stamina: 100, tired: false });
+      Object.assign(p, { x: map.start.x, y: map.start.y, health: Math.min(100, p.health + 40), hunger: Math.min(100, Math.max(40, p.hunger + (last && Object.values(last.plates).some(k => k !== 'none') ? 35 : 5))) /* you eat with them */, stamina: 100, tired: false });
       const h = HAUNTS[(s.day - 1) % HAUNTS.length];
       s.z.forEach(z => { if (z.coat) { z.hx = h[0] + 0.5; z.hy = h[1] + 0.5; } Object.assign(z, { x: z.hx, y: z.hy, tx: z.hx, ty: z.hy, mode: 'wander', t: 0, stun: 0, wait: 0 }); });
       if (quiet) return;
@@ -107,6 +108,20 @@
       const ripe = Object.keys(s.beds).filter(id => !ripeIn(s, map.things[id])).length;
       if (ripe) lines.push(ripe + (ripe > 1 ? ' garden beds are ripe.' : ' garden bed is ripe.'));
       emit(s, 'morning', { lines });
+    }
+
+    // The battery run: pulling it sets off the alarm, and everyone nearby comes to look.
+    const CROWD = [[31, 54], [30, 69], [53, 61], [31, 50], [36, 57], [54, 62]];
+    function alarm(s, t, before) {
+      s.alarm = { x: t.x + 1, y: t.y + 1.5, t: 22, honk: 0 };
+      if (!s.quiet) CROWD.forEach(([x, y], i) => { if (!blocked(s, x, y)) s.z.push(zombie(400 + i, x, y, { run: true, wait: i * 0.6 })); });
+      emit(s, 'alarm', { before });
+    }
+    function endAlarm(s) { s.alarm = null; s.z = s.z.filter(z => !z.run); }
+    function stepAlarm(s, dt) {
+      const a = s.alarm; a.t -= dt; a.honk -= dt;
+      if (a.t > 0) { if (a.honk <= 0) { a.honk = 0.8; emit(s, 'honk', {}); } return; }
+      s.alarm = null; emit(s, 'say', { text: 'The alarm gives up.' });
     }
 
     // The attack
@@ -149,6 +164,8 @@
     }
     function step(s, dt) {
       s.clock = Math.min(DAY, s.clock + dt);
+      if (s.alarm) stepAlarm(s, dt);
+      else if (s.z.some(z => z.run)) s.z = s.z.filter(z => !z.run || z.mode === 'chase' || dist(z.x, z.y, s.p.x, s.p.y) < 17); // they drift off once you are gone
       if (!s.raid) return;
       const r = s.raid, ids = home(s); r.t += dt; Object.keys(r.held).forEach(i => { r.held[i] -= dt; });
       if (r.t > 65) for (const i of ids) if (!suspects(s, r.bitten).length && !r.bitten.includes(i)) { r.bitten.push(i); emit(s, 'bitten', { text: people[i].name + ' has been bitten!' }); } // no more than the story needs
@@ -164,6 +181,7 @@
       s.z = s.z.filter(z => !z.raid);
       const roam = [[30, 42], [34, 36], [5, 36], [30, 31]];
       lost.forEach((i, n) => s.z.push(zombie(200 + i, ...roam[n], { who: i })));
+      if (!s.quiet) [[77, 14], [85, 8], [81, 18]].forEach(([x, y], n) => s.z.push(zombie(300 + n, x, y))); // the Institute is busier now
       s.lastSuppers = s.meals.slice(-2).map(m => m.plates);
       s.raid = null; s.phase = 'mystery'; dawn(s, '', true);
       emit(s, 'aftermath', { safe, lost, unbitten: home(s).filter(i => s.people[i].fate === 'unbitten') });
@@ -194,6 +212,6 @@
     }
 
     const cases = s => people.map(p => p.id).filter(i => s.people[i].home && (!s.habits || s.people[i].fate)); // everyone who was there that night
-    return { DAY, STRAINS, PLATES, HABITS, TESTS, setup, home, plant, tend, ripeIn, meet, visit, habitsOf, recent, ate, suspects, supper, unlock, step, stepRaider, bench, test, cases, mates };
+    return { DAY, STRAINS, PLATES, HABITS, TESTS, setup, home, plant, tend, ripeIn, meet, visit, habitsOf, recent, ate, suspects, supper, unlock, alarm, step, stepRaider, bench, test, cases, mates };
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

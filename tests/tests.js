@@ -186,12 +186,23 @@
     'hunger drains, then hurts, then ends the run'() { const s = quiet(); run(s, {}, 60); ok(s.p.hunger < 75 && s.p.health === 100, 'no drain'); s.p.hunger = 0; run(s, {}, 100); ok(s.over && took(s, 'died'), 'cannot starve'); },
     'doorways forgive walking in off-center'() { const s = quiet(); s.p.x = 13.8; s.p.y = 30; run(s, { my: 1 }, 2); ok(s.p.y > 33, 'stuck on the door frame at ' + s.p.y.toFixed(1)); },
     'running out of stamina stops the sprint'() { const s = quiet(); s.p.x = 6; s.p.y = 36.5; s.p.stamina = 10; run(s, { mx: 1, sprint: true }, 1); ok(s.p.tired && !s.p.running, 'still sprinting'); },
-    'an infected sees you, chases and hits'() { const s = arena(10, 36.5); run(s, {}, 3); ok(took(s, 'spotted') && s.stats.hits > 0 && s.p.health < 100, 'no attack'); },
+    'an infected sees you, chases and hits'() { const s = arena(10, 36.5); run(s, {}, 1); ok(took(s, 'noticed') && !took(s, 'spotted'), 'no warning'); run(s, {}, 6); ok(took(s, 'spotted') && took(s, 'held') && s.stats.hits > 0 && s.p.health < 100, 'no attack'); },
     'tall grass hides you while sneaking'() { const s = arena(51.5, 45.5); ok(map.get(51, 45) === map.T.TALL, 'not tall grass'); run(s, { sneak: true }, 2); ok(s.p.hidden && !took(s, 'spotted'), 'spotted anyway'); },
     'a shove stuns and pushes back'() { const s = arena(10, 36.5), z = s.z[0]; z.x = 11; Sim.step(s, { shove: true }, DT); ok(z.stun > 1 && z.x - s.p.x > 1.5 && s.p.stamina < 80, 'no effect'); },
-    'sprinting outruns one, walking does not'() {
+    'a grab can always be shoved off before it hurts'() {
+      const s = arena(10, 36.5); s.z[0].x = 11; for (let i = 0; i < 300 && !(s.p.held > 0); i++) Sim.step(s, {}, DT); ok(s.p.held > 0, 'never grabbed'); s.p.stamina = 0; Sim.step(s, { shove: true }, DT); ok(s.z[0].stun > 1 && !s.stats.hits && s.p.health === 100, 'could not break free');
+    },
+    'the battery sets off the alarm, draws a crowd and can be retried'() {
+      const s = Sim.create({ seed: 5 }), t = boxWith('battery'); s.p.x = 42.5; s.p.y = 61.5; const n = s.z.length; for (let i = 0; i < 120 && !s.alarm; i++) Sim.step(s, { hold: true }, DT);
+      const e = s.events.find(o => o.type === 'alarm'); ok(e && Sim.has(s, 'battery') && s.z.length > n + 3, 'no crowd'); const b = Sim.load(e.before); ok(!Sim.has(b, 'battery') && !b.done[t.id] && !b.alarm, 'cannot retry');
+      s.p.x = 13.5; s.p.y = 29.5; for (let i = 0; i < 480; i++) Sim.step(s, {}, DT); ok(s.z.filter(z => Math.hypot(z.x - s.alarm.x, z.y - s.alarm.y) < 4).length >= 4, 'nobody came'); run(s, {}, 20); ok(!s.alarm && !s.z.some(z => z.run), 'it never ends');
+    },
+    'supper feeds you too, and a day costs less than half the bar'() {
+      const s = household(1); s.day = 1; s.p.hunger = 50; colony.supper(s, { 0: 'redcoat' }); ok(s.p.hunger === 85, 'woke at ' + s.p.hunger); ok(TUNE.hungerDrain * colony.DAY < 50, 'too hungry');
+    },
+    'you can walk away from one, and sprinting loses it'() {
       const race = sprint => { const s = arena(10, 37.5), z = s.z[0]; z.x = 8; z.dx = 1; run(s, { mx: 1, sprint }, 4); return s; };
-      const a = race(true); ok(a.p.x - a.z[0].x > 4 && !a.stats.hits, 'caught while sprinting'); ok(race(false).z[0].mode === 'chase', 'lost you at a walk');
+      const a = race(true); ok(a.p.x - a.z[0].x > 4 && !a.stats.hits, 'caught while sprinting'); const b = race(false); ok(!b.stats.hits && b.p.x - b.z[0].x > 2, 'caught at a walk');
     },
     'a thrown can draws them off'() {
       const s = arena(20, 36.5), z = s.z[0]; s.p.fx = -1; s.p.fy = 0; s.bag.can = 1; Sim.step(s, { throw: true }, DT);

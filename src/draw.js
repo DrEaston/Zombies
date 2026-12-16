@@ -329,11 +329,12 @@
       const x = o.x * S, y = o.y * S, f = Math.sin(now / (o.mode === 'chase' ? 110 : 280) + o.id * 2) * 4, down = o.stun > 0;
       person(x, y, Math.atan2(o.dy, o.dx) + f * 0.035, { coat: o.coat ? ['#eef0ea', '#c3cac4'] : o.who != null ? map.people[o.who].coat : COATS[o.id % 5], skin: '#a9bd9c', hair: o.coat ? '#7a5a3a' : o.who != null ? map.people[o.who].hair : HAIR[o.id % 4], step: down ? 0 : f, reach: o.mode === 'chase' ? 8 : 1, torn: true });
       if (o.who != null) tag(map.people[o.who].name, x, y + 30);
-      if (down) mark('∗', x, y, '#fff'); else if (o.mode === 'chase') mark('!', x, y, '#ffb04a'); else if (o.mode === 'look') mark('?', x, y, '#ffe9b0');
+      if (down) mark('∗', x, y, '#fff'); else if (o.mode === 'chase') mark('!', x, y, '#ffb04a'); else if (o.mode === 'stare') { mark('?', x, y, '#ffe9b0'); ring(g, x, y - 30, 13, 3, '#ffb04a', -TAU / 4 + TAU * Math.min(1, (o.notice || 0) / TUNE.notice)); } else if (o.mode === 'look') mark('?', x, y, '#ffe9b0');
     });
     const a = Math.atan2(p.fy, p.fx), gait = p.moving > 0.2 ? Math.sin(now / (p.running ? 60 : p.sneaking ? 190 : 110)) * 5 : 0;
     if (p.running) for (let i = 1; i < 4; i++) dot(g, p.x * S - p.fx * i * 13 + Math.sin(now / 70 + i * 2) * 5, p.y * S - p.fy * i * 13, 3 + i, 'rgba(214,200,164,' + (0.3 - i * 0.07) + ')');
     g.globalAlpha = p.hidden ? 0.55 : 1; person(p.x * S, p.y * S, a, { coat: p.hurt > 0 ? ['#e05a44', '#a83828'] : ['#e0953c', '#b06a24'], skin: '#ecc7a0', hair: '#4a2f20', step: gait, reach: p.shove > 0 ? 9 : 0, pack: true }); g.globalAlpha = 1;
+    if (s.alarm && now % 800 < 400) { const X = s.alarm.x * S, Y = (s.alarm.y - 1) * S; dot(g, X + 37, Y - 10, 13, '#ffb84a88'); dot(g, X + 37, Y + 10, 13, '#ffb84a88'); dot(g, X - 37, Y - 10, 13, '#ff6a4a88'); dot(g, X - 37, Y + 10, 13, '#ff6a4a88'); ring(g, X, Y, 60 + now % 400 / 4, 3, '#ffd98a88'); }
     if (s.noise && s.noise.can) { const X = s.noise.x * S, Y = s.noise.y * S; box(g, X - 4, Y - 6, 8, 12, '#d7dcd9', 2); box(g, X - 4, Y - 2, 8, 4, '#c65c43'); ring(g, X, Y, 10 + (now / 8) % 60, 2, '#fff8'); }
 
     // Things taller than you: grass, treetops, roofs, signs.

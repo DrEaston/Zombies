@@ -8,6 +8,8 @@ Play once without reading the report; it has spoilers. Note the time when you st
 - [ ] Planting and picking was easy to follow.
 - [ ] I thought about who got which supper.
 - [ ] The days felt about the right length.
+- [ ] I could explore by day without constant trouble.
+- [ ] The car alarm was exciting, and I had a fair chance.
 - [ ] The attack was tense, and I felt I could help.
 - [ ] I cared who turned.
 - [ ] I worked out the answer from the notebook, rather than guessing.

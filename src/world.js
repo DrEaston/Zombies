@@ -130,7 +130,7 @@
     note(89, 42, 'Depot job sheet', 'Boarded up the Institute\'s front entrance, top of the east road. Left the crowbar in the crate by the back wall in case they change their minds.');
     note(68, 12, 'Greenhouse tag', 'Three rows, three kinds. Same soil, same water, same light.\n\nTell me which row you picked from. It matters. I.V.');
     note(74, 12, 'Staff photo', 'Eleven people squinting in the sun outside the front doors. At the end of the row, one in a white coat is looking at a watering can and not at the camera.\n\nOn the back: Imre V., plants.');
-    note(39, 46, 'Garage reminder', 'Pulled the good battery before the others could strip it. It is in the boot of the car in the south car park, top row. The Institute has a bench that would run off it.');
+    note(39, 46, 'Garage reminder', 'Pulled the good battery before the others could strip it. It is in the boot of the car in the south car park, top row. Mind the alarm: it still works, and they come running for it. Know your way out first.\n\nThe Institute has a bench that would run off it.');
     note(83, 8, 'Torn lab diary', 'Three of us were bitten on the same shift. By morning two had turned. The third made coffee.\n\nSame room, same night. I have asked everybody and nobody can tell me what was different.');
     const file = (x, y, title, rules, text) => add('note', x, y, { title, text, rules });
     file(77, 7, 'File: sunleaf tea', 'tea', 'Nine of the staff on sunleaf tea, every day for a month. Four of them bitten since.\n\nFour turned. It is good for a headache. I.V.');
@@ -150,7 +150,7 @@
         chat: ['“There is one in a white coat that just walks about. It never hurries. It looks at gardens.”', '“If you throw a can, throw it somewhere you don\'t want to be.”'] },
       { name: 'Teo', at: [45, 46], bunk: [11, 31], coat: ['#4f6f9c', '#385274'], hair: '#4a2f20', gift: ' split some firewood.',
         hello: '“Don\'t shout. They are in the next room and they have been very patient with me. If you know a way out, I can mend whatever you have got.”',
-        chat: ['“I left a good battery in a car down at the south car park. Top row.”', '“The depot lads boarded up the Institute. The crowbar will still be there. Nobody ever puts a crowbar back.”'] },
+        chat: ['“I left a good battery in a car down at the south car park. Top row. It will scream when you pull it, so have a way out, or a can to throw.”', '“The depot lads boarded up the Institute. The crowbar will still be there. Nobody ever puts a crowbar back.”'] },
       { name: 'Mara', at: [75, 41], bunk: [15, 31], coat: ['#d8dcd2', '#a7b0a6'], hair: '#6b3a22', gift: ' tore up a clean sheet.',
         hello: '“I nursed here until there was nobody left who knew their own name. They are not dead, you know. Not one of them. All right. I will come.”',
         chat: ['“One bite and they turn by morning. I never saw it miss. I would have liked to.”', '“Feed people what they like. It is half of medicine.”'] }
@@ -193,8 +193,8 @@
       ['Halden Institute', 73, 5, 22, 18]
     ].map(([name, x, y, w, h]) => ({ name, x, y, w, h }));
 
-    const infected = [[8, 15], [19, 14], [40, 27], [12, 45], [20, 43], [17, 48], [28, 46], [42, 46], [21, 60], [40, 64], [46, 62], [49, 69],
-      [52, 36], [68, 43], [73, 42], [75, 36], [82, 40], [90, 45], [91, 49], [78, 29], [87, 27], [70, 65], [84, 62], [83, 12], [75, 19]];
+    const infected = [[8, 15], [40, 27], [20, 43], [17, 48], [42, 46], [21, 60], [40, 64], [46, 62],
+      [68, 43], [73, 42], [82, 40], [90, 45], [78, 29], [70, 65], [84, 62], [83, 12], [75, 19]];
 
     return { W, H, T, tiles, get, buildings, things, solids, props, signs, people, wide, lock, areas, infected, start: { x: 13.5, y: 29.5 },
       solidTile, opaqueTile, hash };

@@ -6,9 +6,9 @@
 
   const TUNE = {
     walk: 3.6, sprint: 5.5, sneak: 1.9, radius: 0.3,
-    staminaUse: 22, staminaBack: 15, shoveCost: 25, raidShove: 14, shoveRange: 1.5, stun: 1.9, raidStun: 7,
-    hungerDrain: 0.2, starve: 1.2, regen: 0.45, regrow: 170, search: 0.7, reach: 1.45,
-    sight: 7.5, nightSight: 1.25, hearSprint: 9, hearCan: 13, chase: 4.1, wander: 0.8, hit: 12, hitEvery: 1.2, forget: 4
+    staminaUse: 17, staminaBack: 15, shoveCost: 25, raidShove: 14, shoveRange: 1.5, stun: 2.6, raidStun: 7,
+    hungerDrain: 0.1, starve: 1.2, regen: 0.45, regrow: 170, search: 0.7, reach: 1.45,
+    sight: 6.5, nightSight: 1.25, notice: 1.5, hearSprint: 6.5, hearCan: 13, chase: 3.1, nightChase: 3.7, wander: 0.6, hit: 14, grab: 1.4, hitEvery: 2.5, forget: 2.5, alarm: 22
   };
 
   // Everything edible or medicinal here is made up for the game.
@@ -173,10 +173,10 @@
 
   function shove(s) {
     const p = s.p;
-    const cost = s.raid ? TUNE.raidShove : TUNE.shoveCost;
+    const cost = p.held > 0 ? Math.min(p.stamina, TUNE.raidShove) : s.raid ? TUNE.raidShove : TUNE.shoveCost; // you can always break a grab
     if (p.stamina < cost || p.shove > 0) return;
     p.stamina -= cost; p.shove = 0.35; s.stats.shoves++;
-    emit(s, 'shove', {});
+    p.held = 0; emit(s, 'shove', {});
     for (const z of s.z) {
       const d = dist(p.x, p.y, z.x, z.y);
       if (d > TUNE.shoveRange || !sees(s, p.x, p.y, z.x, z.y)) continue;
@@ -195,29 +195,38 @@
   }
 
   function stepInfected(s, z, dt) {
-    const p = s.p, d = dist(p.x, p.y, z.x, z.y);
+    const p = s.p, d = dist(p.x, p.y, z.x, z.y), night = s.clock >= colony.DAY;
     z.cool = Math.max(0, z.cool - dt);
     if (z.stun > 0) { z.stun -= dt; return; }
     if (z.wait > 0) { z.wait -= dt; return; }
     if (z.raid) return colony.stepRaider(s, z, dt);
-    let sight = TUNE.sight * (s.clock >= colony.DAY ? TUNE.nightSight : 1);
+    let sight = TUNE.sight * (night ? TUNE.nightSight : 1);
     if (p.sneaking) sight *= 0.55;
     if (p.hidden) sight = 1.3;
     const facing = (p.x - z.x) * z.dx + (p.y - z.y) * z.dy > -0.2 * d;
     const spots = d < (z.mode === 'chase' ? sight * 1.35 : sight) && (facing || d < 1.6 || z.mode === 'chase') && sees(s, z.x, z.y, p.x, p.y);
     const decoy = s.noise && s.noise.can && dist(s.noise.x, s.noise.y, z.x, z.y) < s.noise.r;
     if (spots && !(decoy && d > 2.5)) {
-      if (z.mode !== 'chase') emit(s, 'spotted', {});
+      if (z.mode !== 'chase') { // it stops and stares first
+        if (!z.notice) emit(s, 'noticed', {});
+        z.notice = (z.notice || 0) + dt * (d < 2 ? 3 : 1) * (night ? 1.5 : 1); z.dx = (p.x - z.x) / (d || 1); z.dy = (p.y - z.y) / (d || 1);
+        if (z.notice < TUNE.notice) { z.mode = 'stare'; z.t = 1.2; return; }
+        emit(s, 'spotted', {});
+      }
       z.mode = 'chase'; z.t = TUNE.forget; z.tx = p.x; z.ty = p.y;
     } else if (s.noise && (decoy || z.mode !== 'chase') && dist(s.noise.x, s.noise.y, z.x, z.y) < s.noise.r) {
-      z.mode = 'look'; z.tx = s.noise.x; z.ty = s.noise.y; z.t = 6;
+      z.mode = 'look'; z.tx = s.noise.x; z.ty = s.noise.y; z.t = 5;
+    } else if (s.alarm && z.mode !== 'chase' && dist(s.alarm.x, s.alarm.y, z.x, z.y) < TUNE.alarm) {
+      z.mode = 'look'; z.tx = s.alarm.x; z.ty = s.alarm.y; z.t = 2;
     } else z.t -= dt;
+    if (!spots) z.notice = Math.max(0, (z.notice || 0) - dt * 0.5);
 
     let speed = TUNE.wander;
-    if (z.mode === 'chase') { speed = TUNE.chase; if (z.t <= 0) { z.mode = 'look'; z.t = 3; } }
-    else if (z.mode === 'look') { speed = 2; if (z.t <= 0) { z.mode = 'wander'; z.t = 0; } }
+    if (z.mode === 'chase') { speed = night ? TUNE.nightChase : TUNE.chase; if (z.t <= 0) { z.mode = 'look'; z.t = 3; } }
+    else if (z.mode === 'look') { speed = s.alarm ? 2.7 : 1.8; if (z.t <= 0) { z.mode = 'wander'; z.t = 0; } }
+    else if (z.mode === 'stare') { if (z.t > 0) return; z.mode = 'wander'; z.t = 0; }
     if (z.mode === 'wander' && z.t <= 0) {
-      z.t = 2 + rnd(s) * 4;
+      z.t = 4 + rnd(s) * 7;
       const a = rnd(s) * Math.PI * 2, r = rnd(s) * 4;
       z.tx = z.hx + Math.cos(a) * r; z.ty = z.hy + Math.sin(a) * r;
     }
@@ -237,8 +246,12 @@
       const g = dist(o.x, o.y, z.x, z.y);
       if (g > 0.001 && g < 0.6) move(s, z, (z.x - o.x) / g * dt, (z.y - o.y) / g * dt, TUNE.radius);
     }
-    if (z.mode === 'chase' && d < 0.8 && z.cool <= 0) {
-      z.cool = TUNE.hitEvery; p.health -= TUNE.hit; p.hurt = 0.4; s.stats.hits++; s.search = null;
+    if (z.mode !== 'chase' || d > 0.95) z.grab = 0;
+    else if (z.cool <= 0 && d < 0.95) { // a grab first: shove free before it hurts
+      if (!z.grab) emit(s, 'held', {});
+      z.grab = (z.grab || 0) + dt; p.held = 0.15;
+      if (z.grab < TUNE.grab) return;
+      z.grab = 0; p.held = 0; z.cool = TUNE.hitEvery; p.health -= TUNE.hit; p.hurt = 0.4; s.stats.hits++; s.search = null;
       emit(s, 'hurt', {});
     }
   }
@@ -247,7 +260,7 @@
     if (s.over) return;
     const p = s.p;
     s.time += dt;
-    p.hurt = Math.max(0, p.hurt - dt); p.shove = Math.max(0, p.shove - dt); p.full = Math.max(0, p.full - dt);
+    p.hurt = Math.max(0, p.hurt - dt); p.shove = Math.max(0, p.shove - dt); p.full = Math.max(0, p.full - dt); p.held = Math.max(0, (p.held || 0) - dt);
     let mx = input.mx || 0, my = input.my || 0;
     const len = Math.hypot(mx, my);
     if (len) { mx /= len; my /= len; p.fx = mx; p.fy = my; }
@@ -255,7 +268,7 @@
     if (p.stamina <= 0) p.tired = true;
     if (p.stamina > 30) p.tired = false;
     const running = len > 0 && input.sprint && !input.sneak && !p.tired;
-    const speed = running ? TUNE.sprint : p.sneaking ? TUNE.sneak : TUNE.walk;
+    const speed = (p.held > 0 ? 0.3 : 1) * (running ? TUNE.sprint : p.sneaking ? TUNE.sneak : TUNE.walk);
     p.stamina = Math.max(0, Math.min(100, p.stamina + (running ? -TUNE.staminaUse : TUNE.staminaBack) * dt));
     const ox = p.x, oy = p.y;
     if (len) move(s, p, mx * speed * dt, my * speed * dt, TUNE.radius);
@@ -279,9 +292,11 @@
         if (!s.search || s.search.id !== t.id) s.search = { id: t.id, t: 0 };
         s.search.t += dt;
         if (s.search.t >= TUNE.search) {
-          s.done[t.id] = true; s.search = null;
+          s.search = null; const before = t.loot.battery ? save(s) : null;
+          s.done[t.id] = true;
           Object.keys(t.loot).forEach(k => give(s, k, t.loot[k]));
           emit(s, 'got', { text: Object.keys(t.loot).map(k => '+' + t.loot[k] + ' ' + ITEMS[k].name).join('   ') });
+          if (before) colony.alarm(s, t, before);
         }
       } else s.search = null;
     } else { s.search = null; if (t && input.press) interact(s, t); }
@@ -304,6 +319,7 @@
   const ownBox = map.things.find(t => t.kind === 'box'), outer = gates.filter(t => t.needs === 'crowbar' || t.needs === 'keycard'), records = gates.find(t => t.needs === 'lanyard');
   const WHERE = ['There is smoke at the allotments: right along the road, then up.', 'Somebody small is on the climbing frame, north of your house.', 'Someone is stuck in the Brick house, south of the road.', 'There is a light in the Clinic, across the creek.'];
   function goals(s) {
+    if (s.alarm) return [{ text: 'Get away from the car park', done: false, hint: 'They are coming to the noise, not to you. Run, hide, or throw a can [Q] the other way.' }];
     const inside = outer.some(t => s.done[t.id]), got = outer.filter(t => has(s, t.needs)), locked = outer.filter(t => s.tried[t.id]);
     const enter = { text: 'Find a way into the Halden Institute', done: inside, hint: got.length ? got.map(t => t.needs === 'crowbar' ? 'Your crowbar will open the boarded front doors.' : 'Your pass opens the door inside the greenhouse.').join(' ')
       : locked.length ? locked.map(t => t.needs === 'crowbar' ? 'The front is boarded up: find something to pry with.' : 'The greenhouse door needs a pass: who had one?').join(' ') : 'It is across the creek, to the north-east. There is more than one way in.' };
@@ -335,7 +351,8 @@
   function load(text) {
     const s = JSON.parse(text);
     if (!s || !s.p || !s.z || !s.bag || !s.people) throw new Error('bad save');
-    s.events = []; s.over = false;
+    s.events = []; s.over = false; s.alarm = s.alarm || null;
+    s.z = s.z.filter(z => z.id >= 90 || map.infected.some(([x, y]) => z.hx === x + 0.5 && z.hy === y + 0.5)); // the streets are quieter than they were
     s.out = s.out || {}; s.fed = s.fed || 0; s.harvests = s.harvests || 0; // saves from before the records room
     s.p.health = Math.max(50, s.p.health); s.p.hunger = Math.max(40, s.p.hunger);
     return s;
