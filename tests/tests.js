@@ -1,7 +1,7 @@
 // Open tests/index.html in a browser. Each test throws when something is wrong.
 (function () {
   'use strict';
-  const { map, TUNE, ITEMS, RECIPES } = Sim, { W, H } = map, DT = 1 / 60;
+  const { map, TUNE, ITEMS, RECIPES, colony } = Sim, { W, H } = map, DT = 1 / 60;
   const ok = (v, m) => { if (!v) throw new Error(m); };
   const run = (s, input, secs) => { for (let i = 0; i < secs * 60 && !s.over; i++) Sim.step(s, input, DT); };
   const quiet = () => Sim.create({ noInfected: true });
@@ -48,10 +48,29 @@
   }
   const boxWith = item => map.things.find(t => t.kind === 'box' && t.loot[item]);
   const gate = needs => map.things.find(t => t.needs === needs), bench = map.things.find(t => t.kind === 'bench');
+  const kind = k => map.things.filter(t => t.kind === k), wild = k => map.things.find(t => t.item === k), EAST = { x: 88, y: 6, w: 6, h: 16 };
+  const sealed = t => t.needs === 'hand' || (t.x >= EAST.x && t.x < EAST.x + EAST.w && t.y >= EAST.y && t.y < EAST.y + EAST.h);
   function arena(x, y) { // you and one infected, five steps to your right, facing you
     const s = quiet(); s.p.x = x; s.p.y = y;
     s.z = [{ id: 0, x: x + 5, y, hx: x + 5, hy: y, dx: -1, dy: 0, mode: 'wander', t: 9, tx: x + 5, ty: y, stun: 0, cool: 0 }];
     return s;
+  }
+  // A house with n people in it, on the evening of the third day.
+  function household(n, seed) {
+    const s = Sim.create({ noInfected: true, seed }); s.day = 3;
+    for (let i = 0; i < n; i++) Object.assign(s.people[i], { home: true, likes: s.order[i % 3] });
+    colony.PLATES.forEach(k => { s.bag[k] = 40; }); s.meals.push({ day: 1, plates: {} });
+    return s;
+  }
+  const favorites = s => Object.fromEntries(colony.home(s).map(i => [i, s.people[i].likes]));
+  const night = s => { for (let i = 0; i < 90 * 60 && s.raid; i++) { Sim.step(s, {}, DT); s.p.x = 30.5; s.p.y = 50.5; } ok(!s.raid, 'the attack never ends'); };
+  // Every single explanation the notebook offers, as the set of people it covers.
+  function explanations(s) {
+    const was = colony.cases(s).filter(i => s.people[i].fate !== 'unbitten'), plates = i => s.lastSuppers.map(m => m[i]);
+    const sets = {}; [...colony.PLATES, 'none'].forEach(k => { sets[k] = was.filter(i => plates(i).includes(k)); });
+    Object.keys(colony.HABITS).forEach(h => { sets[h] = was.filter(i => colony.habitsOf(s, i).includes(h)); });
+    const safe = was.filter(i => s.people[i].fate === 'safe'), same = (a, f) => was.every(i => a.includes(i) === f(i));
+    return Object.keys(sets).filter(k => same(sets[k], i => safe.includes(i)) || same(sets[k], i => !safe.includes(i)));
   }
 
   const tests = {
@@ -60,48 +79,97 @@
       map.things.forEach(t => { if (t.kind !== 'gate') ok(!map.solidTile(map.get(t.x, t.y)), t.kind + ' ' + t.id + ' is inside a wall'); });
       map.infected.forEach(([x, y]) => { ok(!Sim.blocked(s, x, y), 'infected in a wall at ' + x + ',' + y); ok(Math.hypot(x - start[0], y - start[1]) > 12, 'infected too close to the start: ' + x + ',' + y); });
     },
-    'everything can be reached, but the lab needs a door opened'() {
+    'everything can be reached, but the lab needs a door opened and one room stays sealed'() {
       const s = quiet(); let f = flood(s, ...start);
-      ok(!reaches(f, bench), 'lab open from the start'); ok(reaches(f, boxWith('keycard')), 'no way to the pass'); ['crowbar', 'battery'].forEach(k => ok(reaches(f, boxWith(k)), 'no way to the ' + k));
-      openAll(s); f = flood(s, ...start); map.things.forEach(t => ok(reaches(f, t), 'cannot reach ' + t.kind + ' ' + t.id));
+      ok(!reaches(f, bench), 'lab open from the start'); ['keycard', 'crowbar', 'battery'].forEach(k => ok(reaches(f, boxWith(k)), 'no way to the ' + k));
+      kind('person').concat(kind('bed'), kind('table')).forEach(t => ok(reaches(f, t), 'cannot reach ' + t.kind + ' ' + t.id));
+      map.things.forEach(t => { if (t.kind === 'gate' && t.needs !== 'hand') s.done[t.id] = true; }); f = flood(s, ...start);
+      map.things.forEach(t => { if (!sealed(t)) ok(reaches(f, t), 'cannot reach ' + t.kind + ' ' + t.id); });
+      ok(f[10 * W + 90] < 0, 'the sealed room is open');
     },
     'any one creek crossing can be missed'() {
       const rows = [[14, 15], [48, 48], [61, 62]], s = quiet(), creek = x => x > 53 && x < 64; openAll(s);
       rows.forEach(r => ok(reaches(flood(s, ...start, (x, y) => creek(x) && y >= r[0] && y <= r[1]), bench), 'lab cut off without crossing ' + r[0]));
       ok(!reaches(flood(s, ...start, (x, y) => creek(x) && rows.some(r => y >= r[0] && y <= r[1])), bench), 'creek can be walked through');
     },
-    'full route with the pass, through the greenhouse'() {
-      const s = quiet(); go(s, boxWith('battery')); go(s, boxWith('keycard')); go(s, gate('keycard')); go(s, gate('battery')); go(s, bench);
-      ok(s.won && took(s, 'discovery'), 'no discovery'); note += 'Straight walk to the end: ' + Math.round(s.time) + ' s with the pass';
+    'both ways into the lab work, and the battery powers the bench'() {
+      for (const k of ['keycard', 'crowbar']) {
+        const s = quiet(); go(s, boxWith('battery')); go(s, boxWith(k)); go(s, gate(k)); go(s, bench);
+        ok(s.powered && !Sim.has(s, 'battery'), 'bench not powered'); note += 'Walk to a working bench by ' + k + ': ' + Math.round(s.time) + ' s. ';
+      }
     },
-    'full route with the crowbar, through the front door'() {
-      const s = quiet(); go(s, boxWith('battery')); go(s, boxWith('crowbar')); go(s, gate('crowbar')); go(s, gate('battery')); go(s, bench);
-      ok(s.won, 'no discovery'); note += ', ' + Math.round(s.time) + ' s with the crowbar. ';
-    },
+    'the sealed room never opens in part one'() { const s = quiet(); s.bag = { keycard: 1, crowbar: 1, battery: 1 }; go(s, gate('crowbar')); go(s, gate('hand')); ok(!s.done[gate('hand').id] && s.tried[gate('hand').id], 'opened'); },
     'every plant, box, note and fire can be used in one long walk'() {
       const s = quiet(); s.bag = { crowbar: 1, keycard: 1, battery: 1 }; map.things.filter(t => t.kind === 'gate').forEach(t => go(s, t));
-      map.things.forEach(t => { if (t.kind !== 'gate') { s.p.hunger = 80; go(s, t); if (t.kind === 'box' || t.kind === 'note') ok(s.done[t.id], 'nothing happened at ' + t.kind + ' ' + t.id); } });
+      map.things.forEach(t => { if (t.kind !== 'gate' && !sealed(t)) { s.p.hunger = 80; go(s, t); if (t.kind === 'box' || t.kind === 'note') ok(s.done[t.id], 'nothing happened at ' + t.kind + ' ' + t.id); } });
       note += 'Visiting everything: ' + Math.round(s.time / 60) + ' min.';
     },
     'locked doors stay shut without the right tool, and are remembered'() { const s = quiet(), t = gate('keycard'); go(s, t); ok(!s.done[t.id] && took(s, 'say'), 'door opened'); ok(Sim.load(Sim.save(s)).tried[t.id], 'forgotten'); },
-    'goals start open, always have a hint, and all get ticked by playing'() {
-      const s = quiet(), left = () => Sim.goals(s).filter(g => !g.done).length;
-      ok(left() === 6, 'some goals start done'); ok(Sim.goals(s).every(g => g.hint), 'a goal has no hint');
-      go(s, boxWith('battery')); go(s, map.things.find(t => t.item === 'tomato')); ok(left() === 4, 'search or forage not ticked');
-      s.bag = Object.assign(s.bag, RECIPES[0].needs); Sim.cook(s, RECIPES[0].makes); ok(left() === 3, 'cooking not ticked');
-      map.things.filter(t => t.kind === 'note').slice(0, 4).forEach(t => go(s, t)); ok(left() === 2, 'notes not ticked');
-      go(s, boxWith('keycard')); go(s, gate('keycard')); ok(left() === 1, 'getting in not ticked'); go(s, gate('battery')); go(s, bench); ok(left() === 0, 'ending not ticked');
+    'goals always have a hint and get ticked by playing'() {
+      const s = quiet(), open = () => Sim.goals(s).filter(g => !g.done).length;
+      ok(open() === 6 && Sim.goals(s).every(g => g.hint), 'wrong at the start');
+      go(s, map.things.find(t => t.kind === 'box')); ok(open() === 5, 'search not ticked'); kind('person').forEach(t => go(s, t)); ok(open() === 4, 'people not ticked');
+      colony.STRAINS.forEach(k => go(s, wild(k))); ok(open() === 3, 'kinds not ticked'); s.bag.redcoat = 3; kind('bed').slice(0, 3).forEach(t => colony.plant(s, t.id, 'redcoat')); ok(open() === 2, 'garden not ticked');
+      s.meals = [1, 2, 3].map(day => ({ day, plates: {} })); ok(open() === 1, 'suppers not ticked'); go(s, boxWith('crowbar')); go(s, gate('crowbar')); ok(open() === 0, 'lab not ticked');
+    },
+    'people can be found, come home and talk'() {
+      const s = quiet(); kind('person').forEach(t => go(s, t)); ok(colony.home(s).length === 4, 'not all home');
+      ok(new Set(s.people.slice(0, 3).map(q => q.likes)).size === 3, 'first three like the same thing'); kind('mate').forEach(t => { s.events.length = 0; go(s, t); ok(took(s, 'talk'), 'silent'); });
+    },
+    'the garden turns one tomato into more of the same kind'() {
+      const s = quiet(), t = kind('bed')[0]; s.bag = { goldie: 1 }; go(s, t); ok(took(s, 'bed'), 'no planting choice'); ok(colony.plant(s, t.id, 'goldie') && !Sim.has(s, 'goldie'), 'not planted');
+      go(s, t); ok(!Sim.has(s, 'goldie'), 'picked too early'); colony.supper(s, {}); colony.supper(s, {}); go(s, t); ok(Sim.has(s, 'goldie') >= 3 && !s.beds[t.id], 'bad harvest');
+    },
+    'supper uses food, ends the day and pays back in the morning'() {
+      const s = household(2); s.day = 1; s.bag = { redcoat: 2 }; ok(!colony.supper(s, { 0: 'goldie' }), 'served food you do not have');
+      s.clock = 200; s.people[0].likes = 'redcoat'; ok(colony.supper(s, { 0: 'redcoat', 1: 'none' }) === 'morning', 'no morning'); ok(s.day === 2 && s.clock === 0 && Sim.has(s, 'redcoat') === 1, 'wrong morning');
+      ok(Sim.has(s, 'mushroom') === 2 && !Sim.has(s, 'can'), 'wrong presents');
+    },
+    'the attack waits for three days and three people'() {
+      let s = household(2); ok(colony.supper(s, favorites(s)) === 'morning', 'came for two'); s = household(3); s.day = 2; ok(colony.supper(s, favorites(s)) === 'morning', 'came early');
+      s = household(3); ok(colony.supper(s, favorites(s)) === 'raid', 'never came');
+    },
+    'the same plate for everyone still leads to an attack that can be solved'() {
+      for (const n of [3, 4]) for (const k of [...colony.PLATES, 'none']) {
+        const s = household(n), all = () => Object.fromEntries(colony.home(s).map(i => [i, k])); let r, i = 0;
+        while ((r = colony.supper(s, all())) !== 'raid') ok(++i < 8, 'no attack when all eat ' + k); night(s); ok(explanations(s).length === 1, 'cannot be solved when all eat ' + k);
+      }
+    },
+    'the notebook always points at exactly one answer'() {
+      let cases = 0; const opts = [...colony.PLATES, 'none'];
+      for (let seed = 1; seed <= 400; seed++) {
+        const s = household(3 + seed % 2, seed), pick = () => Object.fromEntries(colony.home(s).map((i, n) => [i, opts[(seed * (7 + n * 5) + Math.floor(seed / (n + 2)) + s.meals.length * (n + 1)) % 5]])); let i = 0;
+        while (colony.supper(s, pick()) !== 'raid') ok(++i < 9, 'no attack, seed ' + seed);
+        s.raid.bitten = colony.home(s); Sim.step(s, {}, DT);
+        const e = explanations(s); ok(e.length === 1 && e[0] === s.secret, 'seed ' + seed + ' fits ' + e + ', answer ' + s.secret); cases++;
+      }
+      note += cases + ' mysteries checked. ';
+    },
+    'attackers get in by themselves, and you can hold them up'() {
+      const a = household(4); colony.supper(a, favorites(a)); let t = 0; while (a.raid) { Sim.step(a, {}, DT); a.p.x = 30.5; a.p.y = 50.5; t += DT; ok(t < 60, 'nobody got in'); }
+      ok(a.people.filter(q => q.fate === 'safe').length >= 1 && a.people.some(q => q.fate === 'turned'), 'no contrast'); ok(a.z.filter(z => z.who != null).length === a.people.filter(q => q.fate === 'turned').length && !a.z.some(z => z.raid), 'wrong people outside');
+      const b = household(4); colony.supper(b, favorites(b)); let u = 0; while (b.raid) { 
+        const z = b.z.filter(o => o.raid && !(o.stun > 0) && !(o.wait > 0)).sort((o, q) => Math.hypot(o.x - b.p.x, o.y - b.p.y) - Math.hypot(q.x - b.p.x, q.y - b.p.y))[0], dx = z ? z.x - b.p.x : 0, dy = z ? z.y - b.p.y : 0;
+        Sim.step(b, z && Math.hypot(dx, dy) < 1.3 ? { shove: true } : { mx: Math.abs(dx) > 0.2 ? Math.sign(dx) : 0, my: Math.abs(dy) > 0.2 ? Math.sign(dy) : 0 }, DT); u += DT; ok(b.p.health >= 10, 'killed during the attack'); } ok(u > t + 8, 'fighting back does nothing'); note += 'Attack: ' + Math.round(t) + ' s alone, ' + Math.round(u) + ' s defended. ';
+    },
+    'the bench finds the answer, and a wrong guess costs a night'() {
+      const s = household(4); colony.supper(s, favorites(s)); night(s); const wrong = colony.STRAINS.find(k => k !== s.secret);
+      ok(!colony.test(s, s.secret), 'worked without power'); s.powered = true; ok(colony.test(s, wrong) && !s.won, 'wrong guess won'); ok(!colony.test(s, s.secret), 'second test the same day');
+      colony.supper(s, {}); ok(colony.test(s, s.secret) && s.won && s.phase === 'solved' && took(s, 'discovery'), 'right answer missed');
+    },
+    'after the attack everyone can be asked, and it all survives saving'() {
+      let s = household(4); colony.supper(s, favorites(s)); night(s); s = Sim.load(Sim.save(s)); kind('mate').forEach(t => go(s, t)); ok(Object.keys(s.facts).length === 4 && Sim.goals(s)[0].done, 'facts missing'); ok(s.secret && s.habits && s.lastSuppers.length === 2, 'mystery lost');
     },
     'picking a plant pays once, then it regrows'() {
-      const s = quiet(), t = map.things.find(x => x.item === 'tomato'); go(s, t);
-      ok(Sim.has(s, 'tomato') >= 1, 'nothing picked'); ok(!Sim.usable(s, t), 'still ripe'); s.time += TUNE.regrow + 1; ok(Sim.usable(s, t), 'never regrows');
+      const s = quiet(), t = wild('redcoat'); go(s, t);
+      ok(Sim.has(s, 'redcoat') >= 1, 'nothing picked'); ok(!Sim.usable(s, t), 'still ripe'); s.time += TUNE.regrow + 1; ok(Sim.usable(s, t), 'never regrows');
     },
     'searching only pays once'() { const s = quiet(); go(s, boxWith('crowbar')); run(s, { hold: true }, 2); ok(Sim.has(s, 'crowbar') === 1, 'crowbars: ' + Sim.has(s, 'crowbar')); },
     'cooking uses its ingredients and beats eating raw'() {
       RECIPES.forEach(r => {
         const s = quiet(), it = ITEMS[r.makes], raw = k => Object.keys(r.needs).reduce((a, i) => a + (ITEMS[i][k] || 0) * r.needs[i], 0);
         s.bag = {}; ok(!Sim.cook(s, r.makes), 'cooked from nothing');
-        s.bag = Object.assign({}, r.needs); ok(Sim.cook(s, r.makes), 'would not cook'); ok(JSON.stringify(s.bag) === JSON.stringify({ [r.makes]: 1 }), 'ingredients left over');
+        s.bag = Object.assign({}, r.needs); if (s.bag.tomato) { s.bag.goldie = s.bag.tomato; delete s.bag.tomato; } ok(Sim.cook(s, r.makes), 'would not cook'); ok(JSON.stringify(s.bag) === JSON.stringify({ [r.makes]: 1 }), 'ingredients left over');
         ok((it.food || 0) + (it.health || 0) > raw('food') + raw('health'), r.makes + ' is no better than raw');
       });
     },
@@ -119,7 +187,6 @@
       const s = arena(20, 36.5), z = s.z[0]; s.p.fx = -1; s.p.fy = 0; s.bag.can = 1; Sim.step(s, { throw: true }, DT);
       ok(!Sim.has(s, 'can') && s.noise && s.noise.x < 15, 'not thrown'); ok(z.mode === 'look', 'ignored');
     },
-    'the flowers calm them'() { const s = arena(66, 15.5), z = s.z[0]; z.x = 67.5; z.mode = 'chase'; run(s, {}, 4); ok(!s.stats.hits && z.mode !== 'chase', 'still hostile'); },
     'saving and loading keeps progress and gives a fair restart'() {
       const s = Sim.create(); s.bag.crowbar = 1; s.p.health = 5; s.p.hunger = 2; const b = Sim.load(Sim.save(s));
       ok(b.bag.crowbar === 1 && b.p.health === 50 && b.p.hunger === 40 && b.z.length === s.z.length, 'save lost something'); Sim.step(b, {}, DT);

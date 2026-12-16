@@ -1,7 +1,7 @@
 // All the art, drawn in code. The ground is painted once in square chunks; things that move or change are drawn each frame.
 (function (root) {
   'use strict';
-  const { map, centre, usable, TUNE } = root.Sim, { W, H, T, hash } = map, S = 40, CH = 10, TAU = Math.PI * 2;
+  const { map, centre, usable, colony, TUNE } = root.Sim, { W, H, T, hash } = map, S = 40, CH = 10, TAU = Math.PI * 2;
   const THEN = new Map(); // painted chunks and sprites, by name
   let g, scale = 0;
 
@@ -195,21 +195,36 @@
     t.tiles.forEach(([a, b]) => {
       const X = a * S, Y = b * S;
       if (t.needs === 'crowbar') { box(g, X, Y, S, S, '#3e2f22'); [[7, 31], [31, 7], [19, 21]].forEach(([p, q], i) => { line(g, X + 3, Y + p + 2, X + 37, Y + q + 2, 9, '#0005'); line(g, X + 3, Y + p, X + 37, Y + q, 9, ['#a27a48', '#b98f5e', '#93693c'][i]); dot(g, X + 5, Y + p, 1.6, '#444'); dot(g, X + 35, Y + q, 1.6, '#444'); }); }
-      else { const on = t.needs === 'keycard'; box(g, X, Y, S, S, '#4c5a5e'); box(g, X + 4, Y + 3, S - 8, S - 6, '#73858a', 3); line(g, X + 20, Y + 4, X + 20, Y + 36, 2, '#3f4b4f'); dot(g, X + 10, Y + 20, 8, on ? '#65e08a33' : '#d0483a33'); dot(g, X + 10, Y + 20, 3.5, on ? '#7df0a0' : '#d0483a'); }
+      else { const on = t.needs !== 'battery'; box(g, X, Y, S, S, '#4c5a5e'); box(g, X + 4, Y + 3, S - 8, S - 6, '#73858a', 3); line(g, X + 20, Y + 4, X + 20, Y + 36, 2, '#3f4b4f'); dot(g, X + 10, Y + 20, 8, on ? '#65e08a33' : '#d0483a33'); dot(g, X + 10, Y + 20, 3.5, on ? '#7df0a0' : '#d0483a'); }
     });
   }
 
-  const FRUIT = { tomato: ['#b83826', '#ee6a4c'], apple: ['#ad2f2f', '#e8665a'], frostberry: ['#7ba6d6', '#d8ecff'], sunleaf: ['#e0a526', '#ffe07a'], mushroom: ['#a9764e', '#e2b98c'] };
+  const TOMATO = colony.STRAINS, FRUIT = { redcoat: ['#b83826', '#ee6a4c'], goldie: ['#d79a1f', '#ffd863'], stripe: ['#7d3b2c', '#8fae4a'], apple: ['#ad2f2f', '#e8665a'], frostberry: ['#7ba6d6', '#d8ecff'], sunleaf: ['#e0a526', '#ffe07a'], mushroom: ['#a9764e', '#e2b98c'] };
+  function garden(s, t, x, y, now) {
+    const b = s.beds[t.id]; box(g, x - 25, y - 17, 54, 40, '#0003', 5); box(g, x - 27, y - 20, 54, 40, '#7c5a36', 5); box(g, x - 23, y - 16, 46, 32, '#4f3522', 4);
+    for (let i = 0; i < 3; i++) line(g, x - 18, y - 9 + i * 9, x + 18, y - 9 + i * 9, 2.5, '#654529');
+    if (!b) return;
+    const left = colony.ripeIn(s, t);
+    if (!left) return plant({ grown: {}, time: 0 }, { kind: 'plant', id: t.id, item: b.k }, x, y, now);
+    const n = left > 1 ? 4 : 8; [[-10, 3], [10, 3], [0, -5]].forEach(([a, c], i) => { const w = Math.sin(now / 800 + i) * 0.8; line(g, x + a, y + c + 5, x + a + w, y + c - n, 2.2, '#5f8a3c'); oval(g, x + a - n * 0.6 + w, y + c - n, n * 0.8, n * 0.45, '#74a552', 0.5); oval(g, x + a + n * 0.6 + w, y + c - n, n * 0.8, n * 0.45, '#8bbd60', -0.5); });
+  }
+  function friend(s, t, now) {
+    const p = map.people[t.who], x = (t.x + 0.5) * S, y = (t.y + 0.5) * S, home = t.kind === 'mate', q = s.people[t.who];
+    if (home) { box(g, x - 20, y - 6, 42, 24, '#0003', 5); box(g, x - 21, y - 9, 42, 24, p.coat[1], 5); box(g, x - 19, y - 7, 11, 20, '#efe7d4', 4); }
+    if (home && q.fate === 'turned') { box(g, x + 6, y - 6, 13, 14, '#6a4b30', 3); tag(p.name + '’s things', x, y + 32); return; }
+    const bit = s.raid && s.raid.bitten.includes(t.who), face = Math.abs(s.p.x * S - x) + Math.abs(s.p.y * S - y) < 180 ? Math.atan2(s.p.y * S - y, s.p.x * S - x) : 1.2 + Math.sin(now / 2600 + t.who * 2) * 0.7;
+    person(x, y - 3, face, { coat: p.coat, skin: '#e3b892', hair: p.hair, step: 0, reach: 0 });
+    if (bit) mark('✕', x, y, '#ff7a5a'); else if (s.raid && s.raid.held[t.who] > 0) mark('!', x, y, '#ffd24a'); tag(p.name, x, y + 30);
+  }
   const SPOTS = [[-8, 3], [7, -5], [4, 9], [-3, -9]];
   function plant(s, t, x, y, now) {
-    const ripe = usable(s, t), sway = Math.sin(now / 900 + t.id) * 1.2, teal = t.item === 'tomato' && t.x > 60;
+    const ripe = usable(s, t), sway = Math.sin(now / 900 + t.id) * 1.2;
     const berry = (a, b, r) => { const [d, l] = FRUIT[t.item]; dot(g, x + a + sway, y + b, r, d); dot(g, x + a + sway - r * 0.25, y + b - r * 0.3, r * 0.55, l); };
     oval(g, x + 4, y + 8, 17, 10, '#0000003a');
     if (t.item === 'mushroom') { if (ripe) [[-8, 4, 7], [6, -2, 8], [3, 9, 5]].forEach(([a, b, r]) => { box(g, x + a - 2.5, y + b, 5, 8, '#efe0c4', 2); oval(g, x + a, y + b, r, r * 0.72, '#8b5a39'); oval(g, x + a - 1, y + b - 1.5, r * 0.8, r * 0.5, '#c98e5f'); dot(g, x + a - 2, y + b - 2, 1.4, '#fff3dc'); dot(g, x + a + 3, y + b, 1.1, '#fff3dc'); }); else dot(g, x, y, 3, '#8b7a5a'); return; }
     const big = t.item === 'apple' || t.item === 'frostberry', R = big ? 13 : 9, leaf = t.item === 'frostberry' ? ['#35614f', '#4d8268', '#74a98a'] : ['#335a2e', '#4d7f3e', '#74a552'];
-    if (t.item === 'tomato') { line(g, x - 8, y + 14, x - 8, y - 18, 2.5, '#a98456'); line(g, x + 8, y + 14, x + 8, y - 18, 2.5, '#a98456'); }
+    if (TOMATO.includes(t.item)) { line(g, x - 8, y + 14, x - 8, y - 18, 2.5, '#a98456'); line(g, x + 8, y + 14, x + 8, y - 18, 2.5, '#a98456'); }
     for (let k = 0; k < 3; k++) for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + t.id + k; oval(g, x + Math.cos(a) * (R - k * 3.5) + sway * k * 0.5, y + Math.sin(a) * (R - k * 3.5) - k * 2, big ? 8 : 6.5, big ? 6 : 4, leaf[k], a); }
-    if (teal) for (let i = 0; i < 5; i++) { const a = x + Math.cos(i * 1.3 + 1) * 13 + sway, b = y + Math.sin(i * 1.3 + 1) * 12; dot(g, a, b, 8, '#62e0d030'); for (let k = 0; k < 5; k++) dot(g, a + Math.cos(k * 1.257) * 2.8, b + Math.sin(k * 1.257) * 2.8, 2, '#62e0d0'); dot(g, a, b, 1.5, '#fbffe6'); }
     if (ripe) SPOTS.slice(0, t.item === 'sunleaf' ? 4 : big ? 4 : 3).forEach(([a, b]) => berry(a, b, t.item === 'frostberry' ? 3.8 : 5));
   }
 
@@ -233,6 +248,11 @@
   function thing(s, t, now) {
     const [cx, cy] = centre(t), x = cx * S, y = cy * S, done = s.done[t.id];
     if (t.kind === 'plant') plant(s, t, x, y, now);
+    else if (t.kind === 'bed') garden(s, t, x, y, now);
+    else if (t.kind === 'table') {
+      box(g, x - 34, y - 13, 76, 34, '#0004', 5); box(g, x - 38, y - 18, 76, 36, '#6d4a2d', 6); box(g, x - 36, y - 17, 72, 30, '#a3744a', 5); line(g, x - 30, y - 7, x + 30, y - 7, 1, '#835a37'); line(g, x - 30, y + 3, x + 30, y + 3, 1, '#835a37');
+      for (let i = -1; i < 2; i++) { dot(g, x + i * 22, y - 2, 8.5, '#e9e2d0'); dot(g, x + i * 22, y - 2, 5.5, '#f8f3e6'); }
+    } else if (t.kind === 'look') { box(g, x - 14, y - 10, 34, 30, '#0004', 3); box(g, x - 17, y - 16, 34, 32, '#9aa8a5', 3); dot(g, x, y, 11, '#6f7d7a'); dot(g, x, y, 8, '#c9d2cd'); line(g, x - 13, y - 9, x + 13, y + 7, 4, '#b65a3f'); dot(g, x + 13, y + 7, 3.5, '#8c3f2a'); }
     else if (t.kind === 'box') (t.look === 'car' ? car : storage)(t, x, y, done);
     else if (t.kind === 'stove') {
       if (t.look === 'fire') { oval(g, x, y + 3, 22, 17, '#2a211a88'); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; oval(g, x + Math.cos(a) * 17, y + Math.sin(a) * 13 + 2, 5.5, 4.5, i % 2 ? '#8d8a82' : '#6f6c66'); } line(g, x - 9, y + 6, x + 9, y - 1, 5, '#5b3a22'); line(g, x + 9, y + 6, x - 9, y - 1, 5, '#6e482b'); flame(x, y, now, 1); for (let i = 0; i < 3; i++) { const p = (now / 1500 + i / 3) % 1; dot(g, x + Math.sin(p * 6 + i * 2) * 8, y - 14 - p * 44, 1.6, 'rgba(255,190,90,' + (1 - p) + ')'); } }
@@ -241,8 +261,10 @@
       const bob = done ? 0 : Math.sin(now / 350) * 1.5; if (!done) dot(g, x, y, 17 + bob, '#fff3b03a');
       g.save(); g.translate(x, y - 2); g.rotate(0.18); box(g, -8, -9, 18, 22, '#0004', 1); box(g, -9, -11, 18, 22, done ? '#cdc3a5' : '#fff8de', 1); for (let i = 0; i < 4; i++) line(g, -5, -6 + i * 4.4, i === 3 ? 1 : 5, -6 + i * 4.4, 1.2, '#7b7159'); g.restore();
     } else if (t.kind === 'bench') {
-      box(g, x - 35, y - 12, 78, 36, '#0004', 4); box(g, x - 39, y - 18, 78, 36, '#9aa8a5', 4); box(g, x - 37, y - 16, 74, 28, '#edf3ee', 3); dot(g, x, y, 44 + Math.sin(now / 600) * 4, '#62e0d01f'); dot(g, x, y, 28, '#62e0d022');
-      for (let i = -1; i < 2; i++) { const a = x + i * 23; dot(g, a, y - 2, 10, '#bfe9e3'); dot(g, a, y - 2, 8, '#5b4632'); for (let k = 0; k < 4; k++) oval(g, a + Math.cos(k * 1.57) * 4, y - 3 + Math.sin(k * 1.57) * 4, 4.5, 2.4, '#4f9a58', k * 1.57); for (let k = 0; k < 5; k++) dot(g, a + Math.cos(k * 1.257) * 2.8, y - 5 + Math.sin(k * 1.257) * 2.8, 2.1, '#62e0d0'); dot(g, a, y - 5, 1.5, '#fff'); }
+      box(g, x - 35, y - 12, 78, 36, '#0004', 4); box(g, x - 39, y - 18, 78, 36, '#9aa8a5', 4); box(g, x - 37, y - 16, 74, 28, '#edf3ee', 3); 
+      box(g, x - 31, y - 11, 22, 15, '#2c3d43', 2); box(g, x - 29, y - 9, 18, 11, s.powered ? '#8fd0b8' : '#3d4c50', 1);
+      line(g, x + 4, y + 6, x + 4, y - 11, 4, '#4b5659'); line(g, x + 4, y - 11, x + 13, y - 4, 5, '#6d7a7d'); box(g, x - 2, y + 4, 18, 4, '#4b5659', 1); dot(g, x + 13, y - 3, 3.5, '#20282a'); if (s.powered) dot(g, x + 11, y + 2, 7, '#fff2b066');
+      for (let i = 0; i < 3; i++) box(g, x + 22 + i * 5, y - 10, 3.5, 12, ['#c65c43', '#d7ae4c', '#8fae5c'][i], 1);
     }
   }
 
@@ -254,12 +276,13 @@
     const L = o.reach, r = o.step;
     line(g, 0, -12, 8 + L + r * 0.7, -10, 7, o.coat[1]); line(g, 0, 12, 8 + L - r * 0.7, 10, 7, o.coat[1]); dot(g, 10 + L + r * 0.7, -10, 3.8, o.skin); dot(g, 10 + L - r * 0.7, 10, 3.8, o.skin);
     oval(g, 0, 0, 9.5, 14, o.coat[1]); oval(g, 0.5, -0.5, 8, 12.5, o.coat[0]);
-    if (o.torn) { line(g, -4, 5, 4, 8, 2, o.skin); line(g, -2, -9, 3, -6, 1.5, '#5fd0c2'); } else { line(g, -7, -5, 6, -6, 2, '#2f4a59'); line(g, -7, 5, 6, 6, 2, '#2f4a59'); }
+    if (o.torn) { line(g, -4, 5, 4, 8, 2, o.skin); line(g, -2, -9, 3, -6, 1.5, '#4f6b52'); } else { line(g, -7, -5, 6, -6, 2, '#2f4a59'); line(g, -7, 5, 6, 6, 2, '#2f4a59'); }
     dot(g, 3, 0, 8, o.skin); g.fillStyle = o.hair; g.beginPath(); g.arc(1.5, 0, 8.2, TAU * 0.16, TAU * 0.84); g.fill(); dot(g, 0.5, 0, 6, o.hair);
-    if (o.torn) { dot(g, 8.5, -3, 1.4, '#c9fff6'); dot(g, 8.5, 3, 1.4, '#c9fff6'); } else line(g, -3, -5.5, -3, 5.5, 2, '#0002');
+    if (o.torn) { dot(g, 8.5, -3, 1.4, '#eef3d0'); dot(g, 8.5, 3, 1.4, '#eef3d0'); } else line(g, -3, -5.5, -3, 5.5, 2, '#0002');
     g.restore();
   }
   function mark(text, x, y, f) { dot(g, x, y - 30, 11, '#1b1916cc'); g.fillStyle = f; g.font = 'bold 17px sans-serif'; g.textAlign = 'center'; g.fillText(text, x, y - 24); g.textAlign = 'left'; }
+  function tag(text, x, y) { g.font = '600 13px Georgia, serif'; g.textAlign = 'center'; const w = g.measureText(text).width + 12; box(g, x - w / 2, y - 13, w, 18, '#1b1916b0', 4); g.fillStyle = '#f8efd9'; g.fillText(text, x, y); g.textAlign = 'left'; }
   function sign(b) {
     const x = (b.x + 0.5) * S, y = b.y * S; g.font = '600 14px Georgia, serif'; const w = Math.max(...b.lines.map(l => g.measureText(l).width)) + 22, h = b.lines.length * 19 + 9;
     line(g, x + 4, y + 35, x + 20, y + 42, 6, '#0003'); line(g, x, y - 6, x, y + 36, 6, '#5d4229'); box(g, x - w / 2 + 3, y - h + 7, w, h, '#0004', 3); box(g, x - w / 2, y - h + 3, w, h, '#7a5633', 3); box(g, x - w / 2 + 2, y - h + 5, w - 4, h - 4, '#b98c57', 2);
@@ -271,12 +294,12 @@
   function light(s, now, w, h, cx, cy, vw, vh) {
     dark = dark || document.createElement('canvas'); const q = 0.25, dw = Math.ceil(vw * q), dh = Math.ceil(vh * q);
     if (dark.width !== dw || dark.height !== dh) { dark.width = dw; dark.height = dh; }
-    const c = dark.getContext('2d'), k = Math.min(1, s.time / 780);
-    const day = k < 0.5 ? mix([255, 246, 222], [255, 214, 168], k * 2) : mix([255, 214, 168], [146, 146, 190], (k - 0.5) * 2);
+    const c = dark.getContext('2d'), k = Math.min(1, s.clock / colony.DAY);
+    const day = k < 0.5 ? mix([255, 246, 222], [255, 214, 168], k * 2) : mix([255, 214, 168], s.raid ? [92, 98, 150] : [146, 146, 190], (k - 0.5) * 2);
     c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.fillStyle = day; c.fillRect(0, 0, dw, dh); c.globalCompositeOperation = 'lighter';
     const glow = (x, y, r, col, a) => { const X = (x * S - cx) * q, Y = (y * S - cy) * q, R = r * S * q; if (X < -R || Y < -R || X > dw + R || Y > dh + R) return; const f = c.createRadialGradient(X, Y, 0, X, Y, R); f.addColorStop(0, 'rgba(' + col + ',' + a + ')'); f.addColorStop(1, 'rgba(' + col + ',0)'); c.fillStyle = f; c.fillRect(X - R, Y - R, 2 * R, 2 * R); };
     glow(s.p.x, s.p.y, 4.5, '255,236,200', 0.12 + k * 0.3);
-    map.things.forEach(t => { const [x, y] = centre(t); if (t.kind === 'stove') glow(x, y, 5 + Math.sin(now / 130 + t.id) * 0.2, '255,170,80', 0.25 + k * 0.5); else if (t.kind === 'bench') glow(x, y, 5, '110,255,235', 0.35); else if (t.item === 'tomato' && t.x > 60) glow(x, y, 2.6, '100,240,220', 0.15 + k * 0.4); });
+    map.things.forEach(t => { const [x, y] = centre(t); if (t.kind === 'stove') glow(x, y, 5 + Math.sin(now / 130 + t.id) * 0.2, '255,170,80', 0.25 + k * 0.5); else if (t.kind === 'bench' && s.powered) glow(x, y, 5, '255,240,190', 0.4); });
     g.globalCompositeOperation = 'multiply'; g.imageSmoothingEnabled = true; g.drawImage(dark, 0, 0, w, h); g.globalCompositeOperation = 'source-over';
   }
 
@@ -299,11 +322,13 @@
       const q = hash(x, y); if (q > 0.55) continue; const f = (now / 2600 + q * 9) % 1; g.globalAlpha = Math.sin(f * Math.PI) * 0.6; line(g, x * S + 6 + q * 22, y * S + f * 40, x * S + 17 + q * 22, y * S + f * 40, 2, '#a5d6d8'); g.globalAlpha = 1;
     }
 
-    map.things.forEach(t => { if (t.kind !== 'gate' && on(t.x, t.y, 90)) thing(s, t, now); });
+    map.things.forEach(t => { if (t.kind !== 'gate' && t.kind !== 'person' && t.kind !== 'mate' && on(t.x, t.y, 90)) thing(s, t, now); });
+    map.things.forEach(t => { if ((t.kind === 'person' || t.kind === 'mate') && usable(s, t) && on(t.x, t.y, 60)) friend(s, t, now); });
     s.z.forEach(o => {
       if (!on(o.x, o.y, 50)) return;
       const x = o.x * S, y = o.y * S, f = Math.sin(now / (o.mode === 'chase' ? 110 : 280) + o.id * 2) * 4, down = o.stun > 0;
-      person(x, y, Math.atan2(o.dy, o.dx) + f * 0.035, { coat: COATS[o.id % 5], skin: '#a9bd9c', hair: HAIR[o.id % 4], step: down ? 0 : f, reach: o.mode === 'chase' ? 8 : 1, torn: true });
+      person(x, y, Math.atan2(o.dy, o.dx) + f * 0.035, { coat: o.coat ? ['#eef0ea', '#c3cac4'] : o.who != null ? map.people[o.who].coat : COATS[o.id % 5], skin: '#a9bd9c', hair: o.coat ? '#7a5a3a' : o.who != null ? map.people[o.who].hair : HAIR[o.id % 4], step: down ? 0 : f, reach: o.mode === 'chase' ? 8 : 1, torn: true });
+      if (o.who != null) tag(map.people[o.who].name, x, y + 30);
       if (down) mark('∗', x, y, '#fff'); else if (o.mode === 'chase') mark('!', x, y, '#ffb04a'); else if (o.mode === 'look') mark('?', x, y, '#ffe9b0');
     });
     const a = Math.atan2(p.fy, p.fx), gait = p.moving > 0.2 ? Math.sin(now / (p.running ? 60 : p.sneaking ? 190 : 110)) * 5 : 0;
@@ -322,21 +347,21 @@
     }
     map.things.forEach(t => { if (t.hides && !s.done[t.id]) box(g, t.hides.x * S, t.hides.y * S, t.hides.w * S, t.hides.h * S, '#161c1b'); }); // unseen until opened
     map.buildings.forEach(b => {
-      const inside = p.x > b.x && p.y > b.y && p.x < b.x + b.w && p.y < b.y + b.h;
+      const inside = (s.raid && b.name === 'Your house') || p.x > b.x && p.y > b.y && p.x < b.x + b.w && p.y < b.y + b.h;
       if (inside || b.x * S > cx + vw || b.y * S > cy + vh || (b.x + b.w) * S < cx || (b.y + b.h) * S < cy) return;
       roof(b); b.doors.forEach(([x, y]) => doorway(b, x, y));
     });
-    map.things.forEach(t => { if (t.kind === 'gate' && !s.done[t.id] && on(t.x, t.y, 90)) { const under = t.needs === 'battery' && !(p.x > 72 && p.x < 95 && p.y > 5 && p.y < 23); if (!under) gate(t); } });
+    map.things.forEach(t => { if (t.kind === 'gate' && !s.done[t.id] && on(t.x, t.y, 90)) { const under = t.needs === 'hand' && !(p.x > 72 && p.x < 95 && p.y > 5 && p.y < 23); if (!under) gate(t); } });
     map.signs.forEach(b => { if (on(b.x, b.y, 130)) sign(b); });
 
     g.setTransform(r, 0, 0, r, 0, 0); light(s, now, w, h, cx, cy, vw, vh);
     for (let i = 0; i < 26; i++) { // drifting pollen, then fireflies at dusk
-      const q = hash(i, 5), u = ((q * 1.7 + now / (26000 + i * 900) - cx / 2400) % 1 + 1) % 1, v = ((hash(5, i) + Math.sin(now / 4000 + i) * 0.04 - cy / 1800) % 1 + 1) % 1, dusk = s.time > 560;
+      const q = hash(i, 5), u = ((q * 1.7 + now / (26000 + i * 900) - cx / 2400) % 1 + 1) % 1, v = ((hash(5, i) + Math.sin(now / 4000 + i) * 0.04 - cy / 1800) % 1 + 1) % 1, dusk = s.clock > colony.DAY * 0.72;
       dot(g, u * w, v * h, dusk ? 2 : 1.5, dusk ? 'rgba(220,255,140,' + (0.35 + 0.35 * Math.sin(now / 400 + i * 2)) + ')' : 'rgba(255,250,215,0.4)');
     }
     g.setTransform(scale, 0, 0, scale, -cx * scale, -cy * scale);
     const t = s.target != null && map.things[s.target];
-    if (t) { const [tx, ty] = centre(t), R = t.look === 'car' || t.kind === 'bench' ? 46 : 27; ring(g, tx * S, ty * S, R + Math.sin(now / 250) * 1.5, 3, '#ffe9a8'); if (s.search) ring(g, tx * S, ty * S, R, 6, '#fff', -TAU / 4 + TAU * s.search.t / TUNE.search); }
+    if (t) { const [tx, ty] = centre(t), R = map.wide(t) ? 46 : 27; ring(g, tx * S, ty * S, R + Math.sin(now / 250) * 1.5, 3, '#ffe9a8'); if (s.search) ring(g, tx * S, ty * S, R, 6, '#fff', -TAU / 4 + TAU * s.search.t / TUNE.search); }
     g.setTransform(r, 0, 0, r, 0, 0);
     const v = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.max(w, h) * 0.75);
     v.addColorStop(0, '#0000'); v.addColorStop(1, p.hurt > 0 ? '#8a1a10bb' : '#14100c70'); g.fillStyle = v; g.fillRect(0, 0, w, h);

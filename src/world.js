@@ -53,6 +53,8 @@
     [[44, 11], [45, 11], [36, 7], [52, 8]].forEach(([x, y]) => set(x, y, T.DIRT));
     rect(6, 6, 16, 11, T.DIRT); // playground
 
+    rect(20, 24, 7, 6, T.DIRT); // your garden
+
     // East bank
     building('Clinic', 65, 39, 13, 9, T.FLOOR, [[77, 43], [70, 39]], '#5c7f78');
     building('Depot', 86, 40, 10, 13, T.FLOOR, [[86, 45], [90, 52]], '#6a6a72');
@@ -80,8 +82,10 @@
     const box = (look, x, y, loot) => add('box', x, y, { look, loot });
     const note = (x, y, title, text) => add('note', x, y, { title, text });
 
-    plant('tomato', [[38, 6], [40, 6], [42, 6], [38, 9], [40, 9], [66, 10], [66, 12], [70, 10], [70, 16]]);
-    plant('sunleaf', [[47, 6], [49, 6], [49, 9], [25, 27], [75, 33], [67, 34]]);
+    plant('redcoat', [[38, 6], [40, 6], [42, 6], [38, 9], [40, 9], [70, 16]]);
+    plant('goldie', [[39, 20], [42, 20], [45, 20], [70, 10]]);
+    plant('stripe', [[66, 10], [66, 12], [66, 16], [68, 16]]);
+    plant('sunleaf', [[47, 6], [49, 6], [49, 9], [27, 31], [75, 33], [67, 34]]);
     plant('mushroom', [[8, 58], [11, 69], [20, 57], [22, 67], [7, 65], [53, 44], [90, 60], [88, 69]]);
     plant('frostberry', [[20, 18], [52, 20], [53, 66], [88, 33], [74, 51]]);
     plant('apple', [[67, 58], [71, 58], [75, 58], [67, 62], [71, 63], [75, 62], [67, 66], [74, 67], [34, 18]]);
@@ -118,28 +122,48 @@
     box('cupboard', 74, 7, { bandage: 1, water: 1 });
     box('cupboard', 85, 20, { can: 1, bandage: 1 });
 
-    note(12, 28, 'Note on your own table', 'Day 41. Cupboards nearly bare. The allotments up the north path might still be growing, and there is the market across the road.\n\nWalk, don\'t run. They hear running.');
-    note(43, 8, 'Allotment logbook', 'Plot 9: somebody from the Institute keeps asking for cuttings of my odd tomatoes, the ones with the teal flowers. Took a whole tray over the footbridge.\n\nFunny thing. The sick ones never come down that row.');
-    note(45, 49, 'Letter under a door', 'Imre, if you get this: we could not stay in the building. The front is boarded and I have the only pass. We are camping in the south-west woods until the roads clear. Please water the plants.');
-    note(68, 46, 'Clinic whiteboard', 'INTAKE STOPPED.\nPatients go quiet, then restless, then they wander. Not one has died of it.\nThey are still warm. They are still in there.');
+    note(12, 28, 'Note on your own table', 'Day 41. Cupboards nearly bare, and it is too quiet to think. There must be other people. I saw smoke at the allotments up the north path, and somebody small on the climbing frame in the playground.\n\nThere is room here. There are six good beds in the garden.\n\nWalk, don\'t run. They hear running.');
+    note(43, 8, 'Allotment logbook', 'The Institute sent somebody again. White coat, muddy knees, very polite. Wanted cuttings of every tomato on the site: my Redcoats, the Goldies from behind the Blue house, all of it.\n\nNever said what for. Took the lot over the footbridge.');
+    note(45, 49, 'Letter under a door', 'Imre, if you get this: we could not stay in the building. The front is boarded and I have the only pass. We are camping in the south-west woods until the roads clear.\n\nPlease don\'t go back for the plants.');
+    note(68, 46, 'Clinic whiteboard', 'INTAKE STOPPED.\nBitten at night, turned by morning. Patients go quiet, then restless, then they wander. Not one has died of it.\nThey are still warm. They are still in there.');
     note(89, 42, 'Depot job sheet', 'Boarded up the Institute\'s front entrance, top of the east road. Left the crowbar in the crate by the back wall in case they change their minds.');
-    note(68, 12, 'Greenhouse tag', 'LINE 12, TEAL. Do not prune.\nThey stood at the glass all night and did not knock. They were only looking at the flowers.');
-    note(76, 10, 'Reception memo', 'All staff: the plants in the greenhouse are not decoration. Whoever is eating them, please stop.');
-    note(39, 46, 'Garage reminder', 'Pulled the good battery before the others could strip it. It is in the boot of the car in the south car park, top row. If we ever get the Institute lights back on, that is how.');
-    note(83, 8, 'Torn lab diary', 'It lets go of them near the flowers. Only for a while, and only near. If we could make it last, I think they would wake up.');
-    add('bench', 91, 11, {});
+    note(68, 12, 'Greenhouse tag', 'REDCOAT. GOLDIE. STRIPELING.\nSame soil, same water, same light. Write down who takes what. I.V.');
+    note(76, 10, 'Staff photo', 'Eleven people squinting in the sun outside the front doors. At the end of the row, one in a white coat is looking at a watering can and not at the camera.\n\nOn the back: Imre V., plants.');
+    note(39, 46, 'Garage reminder', 'Pulled the good battery before the others could strip it. It is in the boot of the car in the south car park, top row. The Institute has a bench that would run off it.');
+    note(83, 8, 'Torn lab diary', 'Three of us were bitten on the same shift. By morning two had turned. The third made coffee.\n\nSame room, same night. I have asked everybody and nobody can tell me what was different.');
+    add('bench', 81, 10, {});
+    add('look', 85, 14, { look: 'press', text: 'A juice press, rinsed and left to dry. An odd thing to find in a lab.' });
+    add('table', 14, 27, {});
+    [[21, 25], [23, 25], [25, 25], [21, 28], [23, 28], [25, 28]].forEach(([x, y]) => add('bed', x, y, {}));
+
+    const people = [
+      { name: 'Abel', at: [45, 8], bunk: [11, 27], coat: ['#5f7d4a', '#465e36'], hair: '#c9c4b8', gift: ' was up early, looking under the trees.',
+        hello: '“You walked here? On purpose? Then you have a house with a door that shuts. I have forty years of tomatoes in my head, if that is any rent.”',
+        chat: ['“Put one good tomato in the ground and it pays you back. Two nights, with this weather.”', '“There is a kind behind the Blue house, yellow as butter. And the Institute took cuttings of everything.”'] },
+      { name: 'June', at: [13, 9], bunk: [17, 30], coat: ['#c2566b', '#94394d'], hair: '#2b2c30', gift: ' made something noisy.',
+        hello: '“They can\'t climb. I worked that out on day two. Is there food at yours? I can make things that rattle.”',
+        chat: ['“There is one in a white coat that just walks about. It never hurries. It looks at gardens.”', '“If you throw a can, throw it somewhere you don\'t want to be.”'] },
+      { name: 'Teo', at: [45, 46], bunk: [11, 31], coat: ['#4f6f9c', '#385274'], hair: '#4a2f20', gift: ' split some firewood.',
+        hello: '“Don\'t shout. They are in the next room and they have been very patient with me. If you know a way out, I can mend whatever you have got.”',
+        chat: ['“I left a good battery in a car down at the south car park. Top row.”', '“The depot lads boarded up the Institute. The crowbar will still be there. Nobody ever puts a crowbar back.”'] },
+      { name: 'Mara', at: [75, 41], bunk: [15, 31], coat: ['#d8dcd2', '#a7b0a6'], hair: '#6b3a22', gift: ' tore up a clean sheet.',
+        hello: '“I nursed here until there was nobody left who knew their own name. They are not dead, you know. Not one of them. All right. I will come.”',
+        chat: ['“One bite and they turn by morning. I never saw it miss. I would have liked to.”', '“Feed people what they like. It is half of medicine.”'] }
+    ].map((p, id) => Object.assign(p, { id }));
+    people.forEach(p => { add('person', ...p.at, { who: p.id }); add('mate', ...p.bunk, { who: p.id }); });
 
     add('gate', 82, 22, { needs: 'crowbar', tiles: [[82, 22], [83, 22]], text: 'The front doors are boarded shut. Something to pry with would do it.' });
-    add('gate', 87, 9, { needs: 'battery', hides: { x: 88, y: 6, w: 6, h: 16 }, tiles: [[87, 9]], text: 'A sliding door with no power. The emergency terminals would take a car battery.' });
+    add('gate', 87, 9, { needs: 'hand', hides: { x: 88, y: 6, w: 6, h: 16 }, tiles: [[87, 9]], text: 'A palm reader, still lit. IMRE V. ONLY. It wants a warm hand, and somebody awake behind it.' });
     add('gate', 72, 13, { needs: 'keycard', tiles: [[72, 13]], text: 'A heavy door with a dead-looking card reader. One green light.' });
 
     things.forEach(t => { if (get(t.x, t.y) === T.TREE) set(t.x, t.y, T.GRASS); });
 
+    const wide = t => t.look === 'car' || t.kind === 'bench' || t.kind === 'table';
     const solids = new Set();
     things.forEach(t => {
-      if (t.kind === 'box' || t.kind === 'stove' || t.kind === 'bench') {
+      if (t.kind === 'box' || t.kind === 'stove' || t.kind === 'look' || wide(t)) {
         solids.add(t.y * W + t.x);
-        if (t.look === 'car' || t.kind === 'bench') solids.add(t.y * W + t.x + 1);
+        if (wide(t)) solids.add(t.y * W + t.x + 1);
       }
     });
 
@@ -162,11 +186,11 @@
       ['Halden Institute', 73, 5, 22, 18]
     ].map(([name, x, y, w, h]) => ({ name, x, y, w, h }));
 
-    const infected = [[10, 10], [18, 13], [40, 27], [12, 45], [20, 43], [17, 48], [28, 46], [42, 46], [21, 60], [40, 64], [46, 62], [49, 69],
+    const infected = [[8, 15], [19, 14], [40, 27], [12, 45], [20, 43], [17, 48], [28, 46], [42, 46], [21, 60], [40, 64], [46, 62], [49, 69],
       [52, 36], [68, 43], [73, 42], [75, 36], [82, 40], [90, 45], [91, 49], [78, 29], [87, 27], [70, 65], [84, 62], [83, 12], [75, 19]];
 
-    return { W, H, T, tiles, get, buildings, things, solids, props, signs, areas, infected, start: { x: 13.5, y: 29.5 },
-      bloom: { x: 61, y: 6, w: 12, h: 15 }, solidTile, opaqueTile, hash };
+    return { W, H, T, tiles, get, buildings, things, solids, props, signs, people, wide, areas, infected, start: { x: 13.5, y: 29.5 },
+      solidTile, opaqueTile, hash };
   }
   root.World = { build, T, W, H };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
