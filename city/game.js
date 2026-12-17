@@ -11,6 +11,7 @@
   const SOUND = {
     got: () => tune([523, 784], 0.07, 0.25), room: () => tune([196, 147], 0.09, 0.16, 0.06, 'triangle'), touched: () => tune([110, 98], 0.08, 0.4, 0.1, 'triangle'), noticed: () => tune([311, 293], 0.14, 0.5, 0.04),
     alarm: () => { for (let i = 0; i < 12; i++) tone(i % 2 ? 620 : 830, i * 0.22, 0.2, 0.025, 'square'); }, flare: () => tune([900, 1200, 700], 0.03, 0.3, 0.02, 'sawtooth'), can: () => tune([1400, 1100, 1600, 1250], 0.06, 0.07, 0.03, 'square'),
+    rustle: () => tune([2300 + Math.random() * 900, 1900], 0.04, 0.06, 0.008, 'triangle'),
     shove: () => tone(130, 0, 0.16, 0.09, 'triangle'), lit: () => tune([262, 330, 392, 523, 659], 0.13, 0.8, 0.05), dawn: () => tune([330, 392, 494], 0.2, 0.8, 0.04), watched: () => tune([392, 587], 0.12, 0.5, 0.04), line: () => tone(440, 0, 0.12, 0.03)
   };
   const play = n => SOUND[n] && SOUND[n]();
@@ -57,7 +58,7 @@
   function slots(c, list) { const g = make('div', null, 'grid'); list.forEach(x => g.append(x)); c.append(g); }
   function slot(k, n, small, run, act) { const e = run ? button(null, run, 'slot') : make('div', null, 'slot'); e.append(icon(k), make('b', Sim.ITEMS[k].name + (n > 1 ? ' × ' + n : ''))); if (small) e.append(make('small', small)); if (act) e.append(make('em', act)); return e; }
   const usable = i => i.food || i.heal || i.smoke || i.skip;
-  function keyList(c) { const ul = make('ul', null, 'keys'); [['W A S D', 'walk (or arrow keys)'], ['Shift', 'run'], ['E', 'do the thing shown on screen'], ['C', 'hold to duck; you are hidden behind cars, trees and low walls'], ['Space', 'shove one of the lost away'], ['F', 'light a flare: they back off'], ['Q', 'throw a rattle can: they go to it'], ['B', 'bag'], ['N', 'notebook']].forEach(([k, t]) => { const li = make('li'); li.append(make('kbd', k), t); ul.append(li); }); c.append(ul); }
+  function keyList(c) { const ul = make('ul', null, 'keys'); [['W A S D', 'walk (or arrow keys)'], ['Shift', 'run'], ['E', 'do the thing shown on screen'], ['C', 'hold to duck; you are hidden behind cars, trees and low walls. Overgrown beds help a little'], ['Space', 'shove one of the lost away'], ['F', 'light a flare: they back off'], ['Q', 'throw a rattle can: they go to it'], ['B', 'bag'], ['N', 'notebook']].forEach(([k, t]) => { const li = make('li'); li.append(make('kbd', k), t); ul.append(li); }); c.append(ul); }
   const PANELS = {
     intro(c) {
       c.append(make('h2', 'Three months ago'));
@@ -126,11 +127,11 @@
   let hudKey = '';
   function hud() {
     const p = S.p, g = Sim.goals(S).find(q => !q.done), h = S.clock / Sim.DAY, part = h < 0.2 ? 'Morning' : h < 0.45 ? 'Midday' : h < 0.7 ? 'Afternoon' : h < 0.85 ? 'Evening' : 'Night'; near = Sim.act(S); const hunted = !p.room && S.lost.some(l => l.mode === 'come');
-    const q = [g && g.text, g && g.hint, part, S.day, Math.round(p.health), Math.round(p.hunger), Math.round(p.stamina), near && near.label, Sim.has(S, 'flare'), Sim.has(S, 'can'), p.hidden, p.duck, p.cover, hunted, p.hush > 0].join('|'); if (q === hudKey) return; hudKey = q;
+    const q = [g && g.text, g && g.hint, part, S.day, Math.round(p.health), Math.round(p.hunger), Math.round(p.stamina), near && near.label, Sim.has(S, 'flare'), Sim.has(S, 'can'), p.hidden, p.wild, p.run, p.duck, p.cover, hunted, p.hush > 0].join('|'); if (q === hudKey) return; hudKey = q;
     $('goal').children[0].textContent = g ? g.text : 'The street is yours'; $('goal').children[1].textContent = g ? g.hint : 'Find every strange plant, cook both bowls, and look in on people.'; $('day').textContent = 'Day ' + S.day + ' · ' + part;
     [p.health, p.hunger, p.stamina].forEach((v, i) => { const d = $('stats').children[i + 1]; d.querySelector('u').style.width = v + '%'; d.classList.toggle('low', v < 25); });
     const tag = (key, text) => { const s = make('span'); if (key) s.append(make('kbd', key)); s.append(text); return s; };
-    $('prompt').replaceChildren(...(near ? [tag('E', near.label)] : [])); const k = []; [['F', 'Flares ', 'flare'], ['Q', 'Cans ', 'can']].forEach(([a, b, c]) => { if (Sim.has(S, c)) k.push(tag(a, b + Sim.has(S, c))); }); if (p.hidden) k.push(tag('', 'Hidden')); else if (p.duck) k.push(tag('', 'Not hidden: get next to something')); else if (hunted) k.push(tag('C', p.cover ? 'Duck down here' : 'Duck behind something')); if (p.hush > 0) k.push(tag('', 'They hardly notice you')); $('quick').replaceChildren(...k);
+    $('prompt').replaceChildren(...(near ? [tag('E', near.label)] : [])); const k = []; [['F', 'Flares ', 'flare'], ['Q', 'Cans ', 'can']].forEach(([a, b, c]) => { if (Sim.has(S, c)) k.push(tag(a, b + Sim.has(S, c))); }); if (p.hidden) k.push(tag('', 'Hidden')); else if (p.wild && !p.run && !p.duck) k.push(tag('', 'Half hidden')); else if (p.duck) k.push(tag('', 'Not hidden: get next to something')); else if (hunted) k.push(tag('C', p.cover ? 'Duck down here' : 'Duck behind something')); if (p.hush > 0) k.push(tag('', 'They hardly notice you')); $('quick').replaceChildren(...k);
   }
 
   // ---------- Running ----------

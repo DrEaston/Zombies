@@ -1,7 +1,7 @@
 // The rules of the home street. No drawing and no page here, so tests can play it on their own.
 (function (root) {
   'use strict';
-  const { u, hits, path, cover, BEDS, ROOMS } = City;
+  const { u, hits, path, cover, wild, setNorth, BEDS, ROOFBEDS, ROOMS } = City;
   const DAY = 330, WALK = 172, RUN = 292;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -99,11 +99,14 @@
   text('roof-view', 'roof', 480, 40, 120, 'Look out', () => ({ title: 'From the roof', text: 'Pink and orange all the way to the hills, and almost no smoke. It has only been three months.\n\nAcross the canal there is a long white building with every window dark. The Halden Institute. They were trying to stop it. They ran out of time.' }));
 
   // Garden
-  BEDS.forEach(([x, y], i) => on('bed' + i, null, x, y + 4, 62, s => { const b = s.beds[i]; return !b ? 'Plant something' : b.n <= 0 ? 'Pick ' + (3 + (b.wet ? 1 : 0)) + ' tomatoes' : has(s, 'water') && !b.wet ? 'Water it' : ITEMS[b.k].name + ': ' + (b.n > 1 ? 'two nights' : 'one more night'); }, s => {
+  const bed = (i, room, x, y) => on('bed' + i, room, x, y + 4, 62, s => { const b = s.beds[i]; return !b ? 'Plant something' : b.n <= 0 ? 'Pick ' + (3 + (b.wet ? 1 : 0)) + ' tomatoes' : has(s, 'water') && !b.wet ? 'Water it' : ITEMS[b.k].name + ': ' + (b.n > 1 ? 'two nights' : 'one more night'); }, s => {
     const b = s.beds[i]; if (!b) { if (has(s, 'redcoat') || has(s, 'goldie')) return emit(s, 'plant', { bed: i }); return say(s, 'You need a tomato to plant. One tomato fills a bed.'); }
     if (b.n <= 0) { delete s.beds[i]; s.flags.harvest = true; return give(s, b.k, 3 + (b.wet ? 1 : 0)); }
     if (has(s, 'water') && !b.wet) { b.wet = true; say(s, 'Watered. That should give you one extra.'); }
-  }));
+  });
+  BEDS.forEach(([x, y], i) => bed(i, null, x, y)); ROOFBEDS.forEach(([x, y], i) => bed('r' + i, 'roof', x, y));
+  once('greenhouse', 'roof', 225, 106, 'Look in the greenhouse', { goldie: 2 }, 'Somebody on this roof grew these before you ever moved in. Two goldies, still on the vine.');
+  text('roof-trellis', 'roof', 395, 26, 60, 'Look at the climbers', 'Beans, sweet peas and something blue that nobody planted. They have tied themselves to the trellis. Neat little knots.');
   once('shed', null, u(53.6), u(14.2), 'Look in the shed', { water: 1, can: 2 }, 'A watering can, and two cans full of nails. Somebody was prepared for something.');
 
   // Laundromat
@@ -228,12 +231,13 @@
     if (o.pi >= o.path.length - 1) return go(o, x, y, sp, dt); go(o, o.path[o.pi][0], o.path[o.pi][1], sp, dt); return false;
   }
   function step(s, k, dt) {
-    const p = s.p, dark = night(s); s.time += dt; if (!s.flags.finaleOpen) s.clock = Math.min(DAY, s.clock + dt);
+    const p = s.p, dark = night(s); s.time += dt; setNorth(s.flags.north); if (!s.flags.finaleOpen) s.clock = Math.min(DAY, s.clock + dt);
     ['warm', 'hush', 'skip', 'smoke', 'bump'].forEach(n => { p[n] = Math.max(0, p[n] - dt); });
     const l = Math.hypot(k.x, k.y) || 1; p.moving = !!(k.x || k.y); p.duck = !!k.duck && !p.room; p.run = p.moving && !!k.run && !p.tired && !p.duck;
     if (p.moving) { const sp = (p.duck ? 58 : p.run ? RUN : WALK) * (p.hunger <= 0 ? 0.82 : 1); face(p, k.x, k.y); walk(p, k.x / l * sp * dt, k.y / l * sp * 0.88 * dt, 11, p.room); }
     if (p.run && !p.warm && !p.skip) { p.stamina -= 15 * dt; if (p.stamina <= 0) { p.stamina = 0; p.tired = true; } } else p.stamina = Math.min(100, p.stamina + (p.moving ? 10 : 17) * dt); if (p.tired && p.stamina > 30) p.tired = false;
-    p.hunger = Math.max(0, p.hunger - 100 / 780 * dt); p.cover = !p.room && cover(p.x, p.y); p.hidden = !p.room && (p.duck && p.cover || p.smoke > 0);
+    p.hunger = Math.max(0, p.hunger - 100 / 780 * dt); p.wild = !p.room && wild(p.x, p.y); p.cover = !p.room && (p.wild || cover(p.x, p.y)); p.hidden = !p.room && (p.duck && p.cover || p.smoke > 0);
+    p.rustle = Math.max(0, (p.rustle || 0) - dt); if (p.wild && p.moving && !p.rustle) { p.rustle = p.run ? 0.25 : 0.5; emit(s, 'rustle', {}); }
     if (k.shove) shove(s); if (k.flare) flare(s); if (k.can) throwCan(s); if (k.act) { const a = act(s); if (a) a.run(); }
     if (s.p.room !== p.room) return;
     june(s, dt);
@@ -268,9 +272,9 @@
     if (f || o.fear > 0) { o.fear = f ? 1.8 : o.fear - dt; const a = f || p, ax = o.x - a.x, ay = o.y - a.y, m = Math.hypot(ax, ay) || 1; o.moving = true; face(o, ax, ay); walk(o, ax / m * 92 * dt, ay / m * 74 * dt, 11); o.mode = 'home'; o.path = null; return; }
     const noise = s.cans.find(c => dist(c, o) < 460) || s.alarm > 0 && Math.hypot(o.x - u(62), o.y - u(35)) < 1500 && { x: u(62) + (o.id.length * 17 % 60), y: u(35.2) };
     if (noise) { if (dist(noise, o) > 46) follow(o, noise.x, noise.y, 74 * sp, dt); o.mode = 'noise'; return; } if (o.mode === 'noise') { o.mode = 'home'; o.path = null; }
-    const see = (p.hush > 0 ? 46 : p.run ? 235 : 128) * (1 + dark * 0.55) * (p.hidden ? 0.25 : 1), safe = p.x > u(41) && p.x < u(57) && p.y > u(7) && p.y < u(20);
+    const see = (p.hush > 0 ? 46 : p.run ? 235 : 128) * (1 + dark * 0.55) * (p.hidden ? 0.25 : p.wild && !p.run ? 0.55 : 1), safe = p.x > u(41) && p.x < u(57) && p.y > u(7) && p.y < u(20);
     if (o.mode === 'come') {
-      if (d > 430 || p.hidden && d > 60 || safe || p.room) { o.lose += dt; if (o.lose > 0.8 || p.room) { o.mode = 'home'; o.path = null; if (p.hidden) { o.puzzled = true; o.stun = 1.8; emit(s, 'lostyou', {}); return; } } } else o.lose = 0;
+      if (d > 430 || p.hidden && d > 60 || p.wild && !p.run && d > 170 || safe || p.room) { o.lose += dt; if (o.lose > 0.8 || p.room) { o.mode = 'home'; o.path = null; if (p.hidden || p.wild) { o.puzzled = true; o.stun = 1.8; emit(s, 'lostyou', {}); return; } } } else o.lose = 0;
       if (o.mode === 'come') { if (d > 25) follow(o, p.x, p.y, (has(s, 'hushbell') ? 40 : 66) * sp, dt); else { p.health = Math.max(0, p.health - 14); p.bump = 1; emit(s, 'touched', {}); const ax = (p.x - o.x) / (d || 1), ay = (p.y - o.y) / (d || 1); for (let i = 0; i < 14; i++) walk(p, ax * 7, ay * 7, 11, null); o.stun = 2.4; o.mode = 'home'; o.path = null; } return; }
     } else if (d < see && !safe && o.mode !== 'push') { o.mode = 'come'; o.lose = 0; o.path = null; emit(s, 'noticed', { id: o.id }); return; }
     if (o.mode === 'home') { const b = L.beat ? L.beat[o.leg] : L.at; if (Math.hypot(o.x - L.at[0], o.y - L.at[1]) > 1100 && d > 1000) { [o.x, o.y] = L.at; } if (follow(o, b[0], b[1], 52, dt)) { o.mode = 'habit'; o.k = 0; } return; }
