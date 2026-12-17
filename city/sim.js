@@ -1,7 +1,7 @@
 // The rules of the home street. No drawing and no page here, so tests can play it on their own.
 (function (root) {
   'use strict';
-  const { u, hits, path, inGrass, BEDS, ROOMS } = City;
+  const { u, hits, path, cover, BEDS, ROOMS } = City;
   const DAY = 330, WALK = 172, RUN = 292;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -143,7 +143,7 @@
 
   // Cars
   text('targa', null, u(80), u(58.2), 100, 'Look at the orange car', 'An old open-top with a steel hoop, orange as a traffic cone, its dust sheet pulled off in a heap. Somebody has been polishing it. There is a list taped to the dash: BRAKES. WIRING. HOPE.');
-  text('nsx', null, u(112.6), u(24), 92, 'Look at the red car', 'Low, red and perfect, with two wheels up on the pavement and a parking ticket dated the day everything stopped.\n\nSomebody left the radio on a traffic report.');
+  text('nsx', null, u(114), u(26.3), 96, 'Look at the red car', 'Low, red, perfect and very neatly parked. There is a ticket on it anyway, dated the day everything stopped.\n\nSomebody left the radio on a traffic report.');
   on('passat', null, u(63), u(26.3), 96, s => s.flags.battery ? 'Look at the beige car' : 'Take the battery', s => { if (s.flags.battery) return emit(s, 'note', { text: 'It looks the same without a battery. It may even look better.' }); s.flags.battery = true; give(s, 'battery', 1); say(s, 'A very sensible car with a very sensible battery. Service book up to date.'); }, s => s.flags.battery || s.flags['read-grocer-note'] || s.flags.fuseSeen);
   text('passat-look', null, u(63), u(26.3), 96, 'Look at the beige car', 'The most sensible car you have ever seen. There is a box of tissues on the back shelf, exactly centered.', s => !(s.flags.battery || s.flags['read-grocer-note'] || s.flags.fuseSeen));
   on('sportage', null, u(62), u(34.4), 92, 'Look at the green car', s => { if (s.alarm > 0) return; alarm(s); say(s, 'You only looked at it.'); });
@@ -230,10 +230,10 @@
   function step(s, k, dt) {
     const p = s.p, dark = night(s); s.time += dt; if (!s.flags.finaleOpen) s.clock = Math.min(DAY, s.clock + dt);
     ['warm', 'hush', 'skip', 'smoke', 'bump'].forEach(n => { p[n] = Math.max(0, p[n] - dt); });
-    const l = Math.hypot(k.x, k.y) || 1; p.moving = !!(k.x || k.y); p.run = p.moving && !!k.run && !p.tired;
-    if (p.moving) { const sp = (p.run ? RUN : WALK) * (p.hunger <= 0 ? 0.82 : 1); face(p, k.x, k.y); walk(p, k.x / l * sp * dt, k.y / l * sp * 0.88 * dt, 11, p.room); }
+    const l = Math.hypot(k.x, k.y) || 1; p.moving = !!(k.x || k.y); p.duck = !!k.duck && !p.room; p.run = p.moving && !!k.run && !p.tired && !p.duck;
+    if (p.moving) { const sp = (p.duck ? 58 : p.run ? RUN : WALK) * (p.hunger <= 0 ? 0.82 : 1); face(p, k.x, k.y); walk(p, k.x / l * sp * dt, k.y / l * sp * 0.88 * dt, 11, p.room); }
     if (p.run && !p.warm && !p.skip) { p.stamina -= 15 * dt; if (p.stamina <= 0) { p.stamina = 0; p.tired = true; } } else p.stamina = Math.min(100, p.stamina + (p.moving ? 10 : 17) * dt); if (p.tired && p.stamina > 30) p.tired = false;
-    p.hunger = Math.max(0, p.hunger - 100 / 780 * dt); p.hidden = !p.room && (inGrass(p.x, p.y) && !p.run || p.smoke > 0);
+    p.hunger = Math.max(0, p.hunger - 100 / 780 * dt); p.cover = !p.room && cover(p.x, p.y); p.hidden = !p.room && (p.duck && p.cover || p.smoke > 0);
     if (k.shove) shove(s); if (k.flare) flare(s); if (k.can) throwCan(s); if (k.act) { const a = act(s); if (a) a.run(); }
     if (s.p.room !== p.room) return;
     june(s, dt);
@@ -260,7 +260,7 @@
     }
   }
   function lost(s, o, L, dt, dark) {
-    const p = s.p, d = p.room ? 1e9 : dist(p, o), sp = 1 + dark * 0.45; o.moving = false; if (o.stun > 0) { o.stun -= dt; return; }
+    const p = s.p, d = p.room ? 1e9 : dist(p, o), sp = 1 + dark * 0.45; o.moving = false; if (o.stun > 0) { o.stun -= dt; return; } o.puzzled = false;
     if (o.mode === 'calm') { o.k -= dt; if (o.k > 1e6) { if (o.id === 'wash') go(o, u(61), u(20.6), 40, dt) && (o.dir = 'b'); if (o.id === 'owner') o.dir = 'b'; if (o.id === 'dog') o.dir = 'f'; if (o.id === 'rosa') o.dir = 'f'; } else if (o.k <= 0) o.mode = 'home'; return; }
     // writing down what you see, if you watch without being noticed
     if (d < 330 && !(o.mode === 'come') && !s.seenLost[o.id]) { s.watch[o.id] = (s.watch[o.id] || 0) + dt; if (s.watch[o.id] > 4.5) { s.seenLost[o.id] = 1; emit(s, 'watched', { text: L.title }); } }
@@ -270,7 +270,7 @@
     if (noise) { if (dist(noise, o) > 46) follow(o, noise.x, noise.y, 74 * sp, dt); o.mode = 'noise'; return; } if (o.mode === 'noise') { o.mode = 'home'; o.path = null; }
     const see = (p.hush > 0 ? 46 : p.run ? 235 : 128) * (1 + dark * 0.55) * (p.hidden ? 0.25 : 1), safe = p.x > u(41) && p.x < u(57) && p.y > u(7) && p.y < u(20);
     if (o.mode === 'come') {
-      if (d > 430 || p.hidden && d > 60 || safe || p.room) { o.lose += dt; if (o.lose > 0.8 || p.room) { o.mode = 'home'; o.path = null; } } else o.lose = 0;
+      if (d > 430 || p.hidden && d > 60 || safe || p.room) { o.lose += dt; if (o.lose > 0.8 || p.room) { o.mode = 'home'; o.path = null; if (p.hidden) { o.puzzled = true; o.stun = 1.8; emit(s, 'lostyou', {}); return; } } } else o.lose = 0;
       if (o.mode === 'come') { if (d > 25) follow(o, p.x, p.y, (has(s, 'hushbell') ? 40 : 66) * sp, dt); else { p.health = Math.max(0, p.health - 14); p.bump = 1; emit(s, 'touched', {}); const ax = (p.x - o.x) / (d || 1), ay = (p.y - o.y) / (d || 1); for (let i = 0; i < 14; i++) walk(p, ax * 7, ay * 7, 11, null); o.stun = 2.4; o.mode = 'home'; o.path = null; } return; }
     } else if (d < see && !safe && o.mode !== 'push') { o.mode = 'come'; o.lose = 0; o.path = null; emit(s, 'noticed', { id: o.id }); return; }
     if (o.mode === 'home') { const b = L.beat ? L.beat[o.leg] : L.at; if (Math.hypot(o.x - L.at[0], o.y - L.at[1]) > 1100 && d > 1000) { [o.x, o.y] = L.at; } if (follow(o, b[0], b[1], 52, dt)) { o.mode = 'habit'; o.k = 0; } return; }

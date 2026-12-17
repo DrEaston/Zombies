@@ -14,7 +14,7 @@
     [29, 36.4, 0.56, 'o'], [56, 36.4, 0.56, 'm'], [70, 36.4, 0.56, 'o'], [84, 36.4, 0.56, 'm'], [120, 36.4, 0.56, 'v'], [54, 10, 0.42, 'o']];
   const CARS = [
     { id: 'maverick', x: 33, y: 25.6 }, { id: 'passat', x: 63, y: 25.6 }, { id: 'sportage', x: 62, y: 33.6 }, { id: 'van', x: 78, y: 33.6 },
-    { id: 'targa', x: 80, y: 57.5 }, { id: 'nsx', x: 112.6, y: 23.3 }, { id: 'estate', x: 98.2, y: 47, up: true }];
+    { id: 'targa', x: 80, y: 57.5 }, { id: 'nsx', x: 114, y: 25.6 }, { id: 'estate', x: 98.2, y: 47, up: true }];
   const BEDS = [[44, 11.5], [48.4, 11.5], [44, 14.4], [48.4, 14.4], [44, 17.3], [52.4, 17.3]].map(([x, y]) => [u(x) + 48, u(y) + 26]);
   const LAMPS = [[24, 23.2], [52.4, 23.2], [88.4, 23.2], [37, 35.4], [75, 35.4], [108.2, 23.2], [94.5, 44]];
   const POTS = [[110.2, 57.2], [121.6, 57.4]];
@@ -39,9 +39,14 @@
   POTS.forEach(([x, y]) => rounds.push([u(x), u(y) - 3, 13]));
   rounds.push([u(13.5), u(52), 84], [u(42.2), u(11.2), 18], [u(20), u(36.2), 6], [u(33.4), u(51.5), 10], [u(60.6), u(51.5), 10]); // fountain, barrel, bus sign, hoops
 
-  const grass = [ // tall grass hides you while you walk
-    [u(1), u(47), u(6), u(7)], [u(23.6), u(55), u(4), u(5)], [u(1.4), u(65), u(9), u(3)], [u(30.2), u(60.8), u(14), u(2)], [u(48), u(60.8), u(14), u(2)], [u(86), u(62.6), u(6), u(2.6)]];
-  const inGrass = (x, y) => grass.some(([a, b, w, h]) => x > a && x < a + w && y > b && y < b + h);
+  const grass = []; // [x, y, w, h] patches of tall grass. None in the city: it belongs to the suburbs and the countryside, where it will hide you
+
+  // ---- things low enough to duck behind ----
+  const low = [rect(0, 24, 1.2, 10), rect(124.8, 24, 1.2, 10), [u(93), u(68.8), u(16), 60], [u(93), 0, u(16), u(1.2)], [u(11), u(37) - 12, u(8), 12], [u(52), u(41.6), u(5), 16], [u(51.5), u(11), u(4), u(2.9)], [u(64), u(62.8), u(29), u(1)]];
+  CARS.forEach(c => low.push(c.up ? [u(c.x) - 52, u(c.y) - 96, 104, 96] : [u(c.x) - HALF[c.id], u(c.y) - 40, HALF[c.id] * 2, 42]));
+  BEDS.forEach(([x, y]) => low.push([x - 48, y - 24, 96, 22])); fenceRuns.filter(f => f[0] === 'wood').forEach(([, a, b, y]) => low.push([u(a), u(y) - 8, u(b - a), 10]));
+  const lowRound = [[u(13.5), u(52), 84], [u(42.2), u(11.2), 18]].concat(TREES.map(([x, y, k]) => [u(x), u(y) - 4, 22 * k]), POTS.map(([x, y]) => [u(x), u(y) - 3, 13]));
+  const cover = (x, y) => low.some(([a, b, w, h]) => Math.hypot(x - Math.max(a, Math.min(x, a + w)), y - Math.max(b, Math.min(y, b + h))) < 36) || lowRound.some(([a, b, r]) => Math.hypot(x - a, (y - b) * 1.35) < r + 36);
 
   // ---- rooms ---- floor is w by h; the back wall stands above y = 0
   const ROOMS = {
@@ -68,5 +73,5 @@
     if (from[a] < 0) return null;
     const out = []; for (let c = a; c !== b; c = from[c]) out.push([(c % GW + 0.5) * CELL, (Math.floor(c / GW) + 0.5) * CELL]); out.push([(b % GW + 0.5) * CELL, (Math.floor(b / GW) + 0.5) * CELL]); return out;
   }
-  root.City = { U, u, W, H, BUILD, COURT, GARDEN, TREES, CARS, BEDS, LAMPS, POTS, ROOMS, fenceRuns, solids, rounds, grass, inGrass, hits, path };
+  root.City = { U, u, W, H, BUILD, COURT, GARDEN, TREES, CARS, BEDS, LAMPS, POTS, ROOMS, fenceRuns, solids, rounds, grass, cover, hits, path };
 })(window);

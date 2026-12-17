@@ -12,9 +12,9 @@ B = { # buildings: x, y, w, h, color, name, note
 DOORS = {'grocer':(18,15),'home':(30,20),'home side':(41,14),'laundry':(63,20),'flats':(75.6,20),'chemist':(116,20),'garage':(79,52),'noodle':(117,56)}
 COURT = (32,43,30,17); GARDEN = (41,7,16,13); CROSS = [(44,24,5,10),(90,24,3,10),(96,20.5,10,3),(96,34.5,10,3)]
 TREES = [(5.5,44,3,'m'),(20,43.5,3,'o'),(5.5,61,3.2,'o'),(21.5,63,3,'m'),(13,64.5,2.6,'m'),(23.5,52,2.5,'v'), (29,36.2,2.3,'o'),(56,36.2,2.3,'m'),(70,36.2,2.3,'o'),(84,36.2,2.3,'m'),(54,9.8,1.8,'o'),(120,36.2,2.3,'v')]
-CARS = [(33,25.3,0,'#a9c6dc','Your pickup'),(61,25.3,0,'#d9c79c','Beige Passat-alike (battery)'),(62,32.7,0,'#7f9a7a','Sportage-alike (touchy alarm)'),(78,32.7,0,'#e8e2da','Delivery van'),(81,57.5,0,'#ef7d2d','Early ’70s Targa-alike, half covered'),(112,22.4,-24,'#d8323a','NSX-alike, terribly parked'),(98.5,47,90,'#8a6f9a','Estate car')]
+CARS = [(33,25.3,0,'#a9c6dc','Your pickup'),(61,25.3,0,'#d9c79c','Beige Passat-alike (battery)'),(62,32.7,0,'#7f9a7a','Sportage-alike (touchy alarm)'),(78,32.7,0,'#e8e2da','Delivery van'),(81,57.5,0,'#ef7d2d','Early ’70s Targa-alike, half covered'),(114,25.3,0,'#d8323a','NSX-alike'),(98.5,47,90,'#8a6f9a','Estate car')]
 PLANTS = [(13,52,'fountain'),(19.5,8,'alley drain'),(69.2,21,'warm dryer vent'),(60.6,59,'court corner'),(56,18.6,'compost'),(89,62,'oil patch'),(15,37,'under the bus bench'),(3.5,21,'spoiled fruit')]
-LOST = [(21.6,36.3,'Rosa, waiting for the 9'),(60,22,'Man waiting on his washing'),(17,57.6,'Dog walker, empty lead'),(119.5,21.8,'Someone with a prescription'),(113,57.2,'The one who wipes the window')]
+LOST = [(21.6,36.3,'Rosa, waiting for the 9'),(60,22,'Man waiting on his washing'),(17,57.6,'Dog walker, empty lead'),(119.5,21.8,'With a prescription'),(113,57.2,'The one who wipes the window')]
 BEDS = [(44,11.5),(48,11.5),(44,14.5),(48,14.5),(44,17.2),(51.5,17.2)]
 bad=[]
 def hit(c,r): x,y,q=c[:3]; a,b,w,h=r; return math.hypot(x-max(a,min(x,a+w)), y-max(b,min(y,b+h)))<q
@@ -86,7 +86,7 @@ T(19.5,3.9,'Alley',z=12); T(71.5,3.9,'Alley',z=12); T(4,27.6,'ALDER STREET','sta
 T(14,40.6,'SMALL PARK',b=1,z=15); T(13.5,48.9,'Dry fountain',z=12); T(8,36.2,'Shelter',z=12); T(47,48,'BASKETBALL COURT',b=1,z=15); T(47,56.5,'June is drawing here',z=13); T(49.8,42,'Gate',z=12); T(59.3,41.9,'Bench',z=12)
 T(79,65,'Garage yard',b=1); T(94,53.8,'Driveway',z=12); T(79,40.6,'June’s mural on the back wall',z=12)
 T(33,27.5,CARS[0][4],z=12); T(63,27.5,CARS[1][4],z=12); T(60.5,31.3,CARS[2][4],z=12); T(78,31.3,CARS[3][4],z=12); T(80,60,CARS[4][4],z=12); T(112,27.2,CARS[5][4],z=12); T(101,50.6,CARS[6][4],z=12)
-T(23,39.6,LOST[0][2],'middle',12); T(59,23.6,LOST[1][2],z=12); T(17.5,60,LOST[2][2],z=12); T(117,25.6,LOST[3][2],z=12); T(117,59.2,LOST[4][2],z=12)
+T(23,39.6,LOST[0][2],'middle',12); T(59,23.6,LOST[1][2],z=12); T(17.5,60,LOST[2][2],z=12); T(119.5,23.6,LOST[3][2],z=12); T(117,59.2,LOST[4][2],z=12)
 T(2,31.6,'Road blocked','start',11); T(124,31.6,'Road blocked','end',11); T(101,2.6,'Blocked',z=11); T(101,68,'Blocked',z=11)
 [T(a,b,'More city here in stage 2',z=12) for a,b in T0[1:2]+T0[3:]]
 body='\n'.join(o); o.clear(); y=H+2.2

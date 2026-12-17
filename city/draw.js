@@ -22,7 +22,7 @@
   BUILD.forEach(b => { const o = look[b.id], k = building(Object.assign({ w: u(b.w), tall: b.tall, deep: u(b.h) - b.tall > 20 ? u(b.h) - b.tall : 40, awning: ['#888', '#aaa'] }, o, o.kind === 'plain' ? { kind: 'none' } : null)), x = u(b.x), y = u(b.y + b.h); b.by = y; add(x + u(b.w) / 2, y, () => { const p = S.p, hid = !p.room && p.x > x && p.x < x + u(b.w) && p.y < y - u(b.h) && p.y > y - u(b.h) - 60; g.globalAlpha = hid ? 0.4 : 1; k(g, x, y); g.globalAlpha = 1; }); });
 
   TREES.forEach(([x, y, k, c], i) => { const t = tree(i * 8 + 3, PAL[c], k, i % 2 ? -0.35 : 0.45), X = u(x), Y = u(y); let a = 1; add(X, Y, () => { const hide = q => q && Math.abs(q.x - X) < 190 * k && q.y < Y - 6 && q.y > Y - 350 * k; a += ((!S.p.room && (hide(S.p) || S.lost.some(l => l.mode === 'come' && hide(l))) ? 0.34 : 1) - a) * 0.1; g.globalAlpha = a; t(g, X, Y); g.globalAlpha = 1; }); });
-  CARS.forEach(c => add(u(c.x), u(c.y), () => { g.save(); g.translate(u(c.x), u(c.y)); if (c.id === 'nsx') g.rotate(-0.055); if (c.id === 'sportage' && S.alarm > 0) g.rotate(Math.sin(clock * 50) * 0.006); Cars[c.id](g, 0, 0); g.restore(); }));
+  CARS.forEach(c => add(u(c.x), u(c.y), () => { g.save(); g.translate(u(c.x), u(c.y)); if (c.id === 'sportage' && S.alarm > 0) g.rotate(Math.sin(clock * 50) * 0.006); Cars[c.id](g, 0, 0); g.restore(); }));
 
   at(u(80) - 150, u(57.5) + 4, q => { poly(q, [[-46, 0], [-38, -16], [-20, -24], [-4, -17], [12, -22], [30, -9], [40, 2], [6, 7]], INK); poly(q, [[-42, -1], [-35, -14], [-19, -21], [-4, -14], [12, -19], [28, -7], [35, 1], [6, 4]], '#98a1b8'); line(q, [[-28, -14], [-16, 0]], '#5c6280', 2); line(q, [[4, -13], [14, 1]], '#5c6280', 2); }); // the dust sheet
 
@@ -145,14 +145,14 @@
   const shade = (x, y, k) => { g.fillStyle = '#1d0f2e66'; g.beginPath(); g.ellipse(x + 18 * k, y + 4 * k, 32 * k, 7 * k, 0.3, 0, TAU); g.fill(); };
   function fig(who, x, y, o, more) { g.save(); g.translate(x, y); People.figure(g, who, Object.assign({ dir: o.dir || 'f', flip: o.flip, moving: o.moving, t: clock, clock: clock + who.length, blink: (clock + who.length) % 3.8 < 0.12 }, more)); g.restore(); }
   function you(out) {
-    const p = S.p; if (out && p.hidden) g.globalAlpha = 0.72; shade(p.x, p.y, 1); fig('you', p.x, p.y, p, { t: clock * (p.run ? 1.5 : 1.05) }); if (S.bag.hushbell && !p.room && S.lost.some(l => Math.hypot(l.x - p.x, l.y - p.y) < 220)) { g.save(); g.translate(p.x + (p.dir === 's' && p.flip ? -20 : 20), p.y - 34); bell(g, 1, clock, 0.6); g.restore(); } g.globalAlpha = 1;
+    const p = S.p; if (out && p.hidden) g.globalAlpha = 0.72; shade(p.x, p.y, 1); fig('you', p.x, p.y, p, { t: clock * (p.run ? 1.5 : 1.05), duck: p.duck }); if (S.bag.hushbell && !p.room && S.lost.some(l => Math.hypot(l.x - p.x, l.y - p.y) < 220)) { g.save(); g.translate(p.x + (p.dir === 's' && p.flip ? -20 : 20), p.y - 34); bell(g, 1, clock, 0.6); g.restore(); } g.globalAlpha = 1;
     if (p.smoke > 0) for (let i = 0; i < 12; i++) { const a = i * 2.4 + clock * 0.4; oval(g, p.x + Math.cos(a) * 34, p.y - 34 + Math.sin(a * 1.3) * 32, 26, 20, '#c9b4e04a'); } if (p.hush > 0) { g.strokeStyle = '#8ff5e466'; g.lineWidth = 2; const k = clock % 1.6 / 1.6; g.globalAlpha = 1 - k; g.beginPath(); g.ellipse(p.x, p.y, 20 + k * 50, 8 + k * 20, 0, 0, TAU); g.stroke(); g.globalAlpha = 1; }
     if (clock - (p.pushAt || -9) < 0.25) { g.strokeStyle = '#fff4d0aa'; g.lineWidth = 3; g.beginPath(); g.ellipse(p.x, p.y - 34, 60, 34, 0, 0, TAU); g.stroke(); }
   }
   function person(o) {
     const calm = o.mode === 'calm', wiping = o.id === 'owner' && (o.mode === 'habit') || o.id === 'owner' && calm && o.k > 1e6; shade(o.x, o.y, 1);
     fig(o.id, o.x, o.y, o, Object.assign({ t: clock * 0.55, wipe: wiping && !(calm && S.flags.lit && clock % 9 > 5) }, calm ? { ill: false } : null)); if (calm && o.id === 'dog' && o.k > 1e6) oval(g, o.x - 11, o.y - 40, 5, 5, '#d8e26a');
-    if (o.mode === 'come' && o.stun <= 0) { const y = o.y - 128 + Math.sin(clock * 6) * 2; poly(g, [[o.x - 4, y - 14], [o.x + 4, y - 14], [o.x + 2, y], [o.x - 2, y]], C.teal); oval(g, o.x, y + 6, 2.6, 2.6, C.teal); } if (o.stun > 0) for (let i = 0; i < 3; i++) oval(g, o.x + Math.cos(clock * 5 + i * 2.1) * 16, o.y - 122 + Math.sin(clock * 5 + i * 2.1) * 5, 2.4, 2.4, '#ffe9b8');
+    if (o.mode === 'come' && o.stun <= 0) { const y = o.y - 128 + Math.sin(clock * 6) * 2; poly(g, [[o.x - 4, y - 14], [o.x + 4, y - 14], [o.x + 2, y], [o.x - 2, y]], C.teal); oval(g, o.x, y + 6, 2.6, 2.6, C.teal); } if (o.stun > 0 && o.puzzled) write(g, '?', o.x, o.y - 116, 30, '#ffe9b8'); else if (o.stun > 0) for (let i = 0; i < 3; i++) oval(g, o.x + Math.cos(clock * 5 + i * 2.1) * 16, o.y - 122 + Math.sin(clock * 5 + i * 2.1) * 5, 2.4, 2.4, '#ffe9b8');
   }
 
   // ---------- A frame ----------
@@ -169,7 +169,7 @@
   }
   function outside(x0, y0, w, h) {
     g.drawImage(ground, 0, 0, W, H); const j = S.june, live = [{ y: S.p.y, draw: () => you(true) }, ...S.lost.map(o => ({ x: o.x, y: o.y, draw: () => person(o) }))];
-    if (!j.up && !j.room) live.push({ y: j.mode === 'climb' || j.mode === 'down' && j.k < 1.35 ? BASE + 1 : j.y, draw: () => { if (j.y > BASE + 4) shade(j.x, j.y, 0.75); fig('june', j.x, j.y, j); if (j.mode === 'met') { g.fillStyle = '#e9a24a'; g.fillRect(j.x + 16, j.y - 11, 10, 11); } } });
+    if (!j.up && !j.room) live.push({ y: j.mode === 'climb' || j.mode === 'down' && j.k < 1.35 ? BASE + 1 : j.y, draw: () => { if (j.y > BASE + 4) shade(j.x, j.y, 0.75); fig('june', j.x, j.y, j, { duck: j.mode === 'follow' && S.p.duck }); if (j.mode === 'met') { g.fillStyle = '#e9a24a'; g.fillRect(j.x + 16, j.y - 11, 10, 11); } } });
     if (S.flags.food) live.push({ y: BASE + 20, draw: () => { const x = Sim.J + 4; g.fillStyle = INK; g.fillRect(x, BASE + 4, 15, 17); g.fillStyle = '#e9a24a'; g.fillRect(x + 2, BASE + 6, 11, 13); g.fillStyle = '#fff0d0'; g.fillRect(x + 2, BASE + 10, 11, 4); } });
     S.flares.forEach(q => live.push({ y: q.y, draw: () => { line(g, [[q.x - 9, q.y], [q.x + 8, q.y - 4]], '#c43a3a', 4); const k = 5 + Math.random() * 4; glow(g, q.x + 10, q.y - 5, 26 + k * 2, '#ffd0a0', 1); oval(g, q.x + 10, q.y - 5, k, k, '#fff4dd'); } }));
     S.cans.forEach(q => live.push({ y: q.y, draw: () => { const f = q.fly, x = q.x + (q.x0 - q.x) * f, y = q.y + (q.y0 - q.y) * f, z = Math.sin(f * Math.PI) * 90; oval(g, x, y, 7, 3, '#170e1f66'); g.save(); g.translate(x, y - 6 - z); g.rotate(clock * (f > 0 ? 14 : 0)); g.fillStyle = INK; g.fillRect(-7, -9, 14, 18); g.fillStyle = '#c9b4be'; g.fillRect(-5, -7, 10, 14); g.restore(); if (!f) { const k = clock * 1.4 % 1; g.strokeStyle = 'rgba(255,233,184,' + (1 - k) + ')'; g.lineWidth = 2.5; g.beginPath(); g.ellipse(x, y, 14 + k * 70, 6 + k * 30, 0, 0, TAU); g.stroke(); } } }));

@@ -57,14 +57,14 @@
   function slots(c, list) { const g = make('div', null, 'grid'); list.forEach(x => g.append(x)); c.append(g); }
   function slot(k, n, small, run, act) { const e = run ? button(null, run, 'slot') : make('div', null, 'slot'); e.append(icon(k), make('b', Sim.ITEMS[k].name + (n > 1 ? ' × ' + n : ''))); if (small) e.append(make('small', small)); if (act) e.append(make('em', act)); return e; }
   const usable = i => i.food || i.heal || i.smoke || i.skip;
-  function keyList(c) { const ul = make('ul', null, 'keys'); [['W A S D', 'walk (or arrow keys)'], ['Shift', 'run'], ['E', 'do the thing shown on screen'], ['Space', 'shove one of the lost away'], ['F', 'light a flare: they back off'], ['Q', 'throw a rattle can: they go to it'], ['B', 'bag'], ['N', 'notebook']].forEach(([k, t]) => { const li = make('li'); li.append(make('kbd', k), t); ul.append(li); }); c.append(ul); }
+  function keyList(c) { const ul = make('ul', null, 'keys'); [['W A S D', 'walk (or arrow keys)'], ['Shift', 'run'], ['E', 'do the thing shown on screen'], ['C', 'hold to duck; you are hidden behind cars, trees and low walls'], ['Space', 'shove one of the lost away'], ['F', 'light a flare: they back off'], ['Q', 'throw a rattle can: they go to it'], ['B', 'bag'], ['N', 'notebook']].forEach(([k, t]) => { const li = make('li'); li.append(make('kbd', k), t); ul.append(li); }); c.append(ul); }
   const PANELS = {
     intro(c) {
       c.append(make('h2', 'Three months ago'));
       ['People got sick, and then they weren’t themselves. They walk the streets now. Everyone calls them the lost, and everyone says there is nobody left inside.',
         'The Halden Institute across the canal was working on a cure. They ran out of time.',
         'You stayed. You have a building to yourself, an empty garden, and somebody keeps leaving chalk drawings on the basketball court.'].forEach(t => c.append(make('p', t)));
-      c.append(make('p', 'The box at the top left always says what to do next. The lost are slow: walk away, hide in tall grass, or give them a shove. You never have to hurt anyone.')); keyList(c); c.append(button('Step outside', close));
+      c.append(make('p', 'The box at the top left always says what to do next. The lost are slow: walk away, duck behind a car or a tree, or give them a shove. You never have to hurt anyone.')); keyList(c); c.append(button('Step outside', close));
     },
     bag(c) {
       c.append(make('h2', 'Bag')); const ks = Object.keys(Sim.ITEMS).filter(k => Sim.has(S, k)); if (!ks.length) c.append(make('p', 'Empty. Your kitchen cupboard would be a good start.'));
@@ -114,7 +114,8 @@
       else if (e.type === 'talk') dialog(e.lines, e.then); else if (e.type === 'note') open('note', e); else if (PANELS[e.type]) open(e.type, e);
       else if (e.type === 'dawn') { say('Day ' + e.day + (e.ripe ? '. Tomatoes are ready in the garden.' : '.')); save(); }
       else if (e.type === 'watched') say('You write it down: ' + e.text.toLowerCase() + '.');
-      else if (e.type === 'noticed' && !S.flags.tip) { S.flags.tip = true; dialog([[null, 'One of the lost', 'It has seen you, and it is coming over. It is slow. Walk away, or get into tall grass, and it will lose interest.'], [null, '', 'If it gets close, press Space to shove it. It will be all right. They always are.']]); }
+      else if (e.type === 'noticed' && !S.flags.tip) { S.flags.tip = true; dialog([[null, 'One of the lost', 'It has seen you, and it is coming over. It is slow. Get some distance, then hold C to duck behind a car, a tree or a wall, and it will lose you.'], [null, '', 'If it gets close, press Space to shove it. It will be all right. They always are.']]); }
+      else if (e.type === 'lostyou') { if (!S.flags.slipped) say('It stops, and looks around, and forgets what it was doing.'); S.flags.slipped = true; }
       else if (e.type === 'touched') { say(S.flags.touched ? 'Cold hands. Get some distance.' : 'Cold hands on your sleeve, and the warmth goes out of you. Get some distance.'); S.flags.touched = true; }
       else if (e.type === 'down') open('note', { title: 'You wake up at home', text: 'The cold got to you. ' + (S.flags.june ? 'June found you and walked you home, very slowly, holding your sleeve.' : 'You don’t remember walking back, but you did.') + '\n\nYou still have everything you were carrying. Eat something, and go around them next time.' });
     });
@@ -124,18 +125,18 @@
   // ---------- Along the edges of the screen ----------
   let hudKey = '';
   function hud() {
-    const p = S.p, g = Sim.goals(S).find(q => !q.done), h = S.clock / Sim.DAY, part = h < 0.2 ? 'Morning' : h < 0.45 ? 'Midday' : h < 0.7 ? 'Afternoon' : h < 0.85 ? 'Evening' : 'Night'; near = Sim.act(S);
-    const q = [g && g.text, g && g.hint, part, S.day, Math.round(p.health), Math.round(p.hunger), Math.round(p.stamina), near && near.label, Sim.has(S, 'flare'), Sim.has(S, 'can'), p.hidden, p.hush > 0].join('|'); if (q === hudKey) return; hudKey = q;
+    const p = S.p, g = Sim.goals(S).find(q => !q.done), h = S.clock / Sim.DAY, part = h < 0.2 ? 'Morning' : h < 0.45 ? 'Midday' : h < 0.7 ? 'Afternoon' : h < 0.85 ? 'Evening' : 'Night'; near = Sim.act(S); const hunted = !p.room && S.lost.some(l => l.mode === 'come');
+    const q = [g && g.text, g && g.hint, part, S.day, Math.round(p.health), Math.round(p.hunger), Math.round(p.stamina), near && near.label, Sim.has(S, 'flare'), Sim.has(S, 'can'), p.hidden, p.duck, p.cover, hunted, p.hush > 0].join('|'); if (q === hudKey) return; hudKey = q;
     $('goal').children[0].textContent = g ? g.text : 'The street is yours'; $('goal').children[1].textContent = g ? g.hint : 'Find every strange plant, cook both bowls, and look in on people.'; $('day').textContent = 'Day ' + S.day + ' · ' + part;
     [p.health, p.hunger, p.stamina].forEach((v, i) => { const d = $('stats').children[i + 1]; d.querySelector('u').style.width = v + '%'; d.classList.toggle('low', v < 25); });
     const tag = (key, text) => { const s = make('span'); if (key) s.append(make('kbd', key)); s.append(text); return s; };
-    $('prompt').replaceChildren(...(near ? [tag('E', near.label)] : [])); const k = []; [['F', 'Flares ', 'flare'], ['Q', 'Cans ', 'can']].forEach(([a, b, c]) => { if (Sim.has(S, c)) k.push(tag(a, b + Sim.has(S, c))); }); if (p.hidden) k.push(tag('', 'Hidden')); if (p.hush > 0) k.push(tag('', 'They hardly notice you')); $('quick').replaceChildren(...k);
+    $('prompt').replaceChildren(...(near ? [tag('E', near.label)] : [])); const k = []; [['F', 'Flares ', 'flare'], ['Q', 'Cans ', 'can']].forEach(([a, b, c]) => { if (Sim.has(S, c)) k.push(tag(a, b + Sim.has(S, c))); }); if (p.hidden) k.push(tag('', 'Hidden')); else if (p.duck) k.push(tag('', 'Not hidden: get next to something')); else if (hunted) k.push(tag('C', p.cover ? 'Duck down here' : 'Duck behind something')); if (p.hush > 0) k.push(tag('', 'They hardly notice you')); $('quick').replaceChildren(...k);
   }
 
   // ---------- Running ----------
   function advance(dt) {
     if (mode !== 'play') return; const d = (...c) => c.some(k => keys[k]) ? 1 : 0;
-    Sim.step(S, { x: d('KeyD', 'ArrowRight') - d('KeyA', 'ArrowLeft'), y: d('KeyS', 'ArrowDown') - d('KeyW', 'ArrowUp'), run: d('ShiftLeft', 'ShiftRight'), act: press.KeyE, shove: press.Space, flare: press.KeyF, can: press.KeyQ }, dt);
+    Sim.step(S, { x: d('KeyD', 'ArrowRight') - d('KeyA', 'ArrowLeft'), y: d('KeyS', 'ArrowDown') - d('KeyW', 'ArrowUp'), run: d('ShiftLeft', 'ShiftRight'), act: press.KeyE, shove: press.Space, flare: press.KeyF, can: press.KeyQ, duck: keys.KeyC }, dt);
     if (press.Space) S.p.pushAt = clock; press = {}; drain(); saveIn -= dt; if (saveIn <= 0) { saveIn = 5; save(); }
   }
   function frame(now) { const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (mode !== 'title') { clock += dt; if (mode === 'play') { advance(dt); sayStep(dt); if (mode === 'play') hud(); } Draw.frame(cv, S, clock); } requestAnimationFrame(frame); }

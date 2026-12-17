@@ -6,11 +6,11 @@
 
   // ---- Small figure. Feet at (0, 0), about 95 px tall ----
   function person(g, o) {
-    const ck = o.clock || 0, mv = o.moving ? 1 : 0, st = Math.sin((o.t || 0) * 9) * mv, side = o.dir === 's', back = o.dir === 'b', ill = o.ill, w = o.wide || 1, br = Math.sin(ck * 2.2) * 0.6, K = (o.size || 1) * 1.16;
+    const ck = o.clock || 0, mv = o.moving ? 1 : 0, st = Math.sin((o.t || 0) * 9) * mv, side = o.dir === 's', back = o.dir === 'b', ill = o.ill, w = o.wide || 1, br = Math.sin(ck * 2.2) * 0.6, K = (o.size || 1) * 1.16, D = o.duck ? 15 : 0;
     g.save(); g.scale(K * (o.flip ? -1 : 1), K);
-    const leg = (x, k, c) => { const fx = x * w + (side ? k * 9 : 0), fy = side ? -Math.max(0, -k) * 2 : -Math.max(0, k) * 5, mid = [x * w + (side ? k * 4 : 0), -20]; line(g, [[x * w * 0.8, -38], mid, [fx, fy - 4]], INK, 8.6 * Math.sqrt(w)); line(g, [[x * w * 0.8, -38], mid, [fx, fy - 5]], c, 6 * Math.sqrt(w)); poly(g, [[fx - 4.4, fy - 7], [fx + 4, fy - 7], [fx + (side ? 8.4 : 5), fy], [fx - 5, fy]], o.shoes || INK); };
+    const leg = (x, k, c) => { const fx = x * w + (side ? k * 9 : 0), fy = side ? -Math.max(0, -k) * 2 : -Math.max(0, k) * 5, mid = [x * w + (side ? k * 4 + D * 0.6 : Math.sign(x) * D * 0.4), -20 + D * 0.4]; line(g, [[x * w * 0.8, -38 + D], mid, [fx, fy - 4]], INK, 8.6 * Math.sqrt(w)); line(g, [[x * w * 0.8, -38 + D], mid, [fx, fy - 5]], c, 6 * Math.sqrt(w)); poly(g, [[fx - 4.4, fy - 7], [fx + 4, fy - 7], [fx + (side ? 8.4 : 5), fy], [fx - 5, fy]], o.shoes || INK); };
     leg(side ? -1 : -4.4, -st, o.legs[1]); leg(side ? 1 : 4.4, st, o.legs[0]);
-    g.save(); g.translate(0, -38); g.rotate((ill ? 0.15 : 0.02) * (side ? 1 : 0.2) + (mv && side ? 0.06 : 0)); g.translate(0, 38 - br * 0.5);
+    g.save(); g.translate(0, -38 + D); g.rotate((side && D ? 0.2 : 0) + (ill ? 0.15 : 0.02) * (side ? 1 : 0.2) + (mv && side ? 0.06 : 0)); g.translate(0, 38 - br * 0.5);
     const tail = () => { if (!o.scarf) return; const t = ck * 4, d = side ? -1 : 0.75, L = 25 + mv * 11; g.lineCap = 'round'; [[8.6, INK], [5.8, o.scarf]].forEach(([wd, c]) => { g.strokeStyle = c; g.lineWidth = wd; g.beginPath(); g.moveTo(d * 4, -64); g.bezierCurveTo(d * 14, -62 + Math.sin(t) * 3, d * 20, -50 + Math.sin(t + 1) * 5, d * L, -50 + mv * -8 + Math.sin(t + 2) * 6); g.stroke(); }); };
     if (!back) tail();
     const arm = (x, k, c) => { const ex = x + (side ? k * 6 : Math.sign(x) * 2.5), up = o.wipe ? Math.sin(ck * 2.4) * 5 : 0, hx = ex + (side ? k * 6 + 2 : 0) + up, hy = o.wipe && x > 0 ? -66 : -35; line(g, [[x, -59], [ex, o.wipe && x > 0 ? -56 : -47], [hx, hy]], INK, 8.6); line(g, [[x, -59], [ex, o.wipe && x > 0 ? -56 : -47], [hx, hy - 1.5]], c, 5.8); oval(g, hx, hy + 1.5, 3, 3.2, o.skin); return [hx, hy + 1.5]; };
