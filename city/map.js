@@ -67,10 +67,10 @@
     roof: { name: 'The roof', w: 980, h: 320, sky: true, solids: [[696, 50, 178, 50], [166, 60, 120, 36], [750, 160, 70, 18], [250, 0, 296, 16], [500, 10, 40, 24], [584, 40, 34, 18]].concat(ROOFBEDS.map(([x, y]) => [x - 50, y - 34, 100, 34])), rounds: [] },
     laundry: { name: 'Laundromat', w: 640, h: 330, solids: [[40, -10, 440, 44], [180, 170, 230, 34], [540, 60, 60, 60]], rounds: [] },
     grocer: { name: 'Corner grocer', w: 700, h: 360, dark: true, solids: [[60, -10, 560, 30], [120, 110, 190, 36], [380, 110, 190, 36], [120, 230, 190, 36], [470, 250, 130, 46]], rounds: [] },
-    garage: { name: 'Teo’s garage', w: 800, h: 360, solids: [[40, -10, 300, 44], [500, -10, 250, 70], [60, 200, 150, 60]], rounds: [] },
-    carpark: { name: 'Parking garage', w: 1080, h: 380, solids: [[70, 20, 210, 46], [330, 20, 210, 46], [590, 20, 210, 46], [200, 226, 210, 46], [640, 226, 210, 46]], rounds: [] },
-    deck: { name: 'Top deck', w: 1120, h: 340, sky: true, solids: [[300, 50, 200, 46], [640, 50, 210, 46]], rounds: [] },
-    cinema: { name: 'Starlight', w: 860, h: 360, solids: [[60, -10, 260, 50], [560, 60, 90, 60], [40, 210, 60, 50]], rounds: [] },
+    garage: { name: 'Teo’s garage', w: 800, h: 360, solids: [[40, -10, 300, 50], [500, -10, 250, 50], [60, 190, 160, 60], [420, 92, 40, 16]], rounds: [] },
+    carpark: { name: 'Parking garage', w: 1080, h: 390, dark: true, solids: [170, 480, 790].map(x => [x - 130, 24, 260, 42]).concat([320, 700].map(x => [x - 130, 230, 260, 42])), rounds: [] },
+    deck: { name: 'Top deck', w: 1120, h: 320, sky: true, solids: [420, 780].map(x => [x - 130, 58, 260, 42]), rounds: [] },
+    cinema: { name: 'The Starlight', w: 900, h: 360, dark: true, solids: [[40, -10, 240, 46], [120, 206, 90, 46], [430, 120, 400, 26], [430, 200, 400, 26], [430, 280, 400, 26]], rounds: [] },
     bowl: { name: 'Last Bowl', w: 780, h: 380, solids: [[60, -10, 660, 36], [60, 100, 560, 46], [60, 26, 40, 80]], rounds: [] }
   };
   const inRect = (x, y, r, [a, b, w, h]) => x > a - r && x < a + w + r && y > b - r * 0.6 && y < b + h + r * 0.6;

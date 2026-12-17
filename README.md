@@ -21,7 +21,7 @@ Each day ends when you serve supper at your table. Mornings and cooking fires sa
 
 ## The rebuild: Ninety-One Days
 
-`city/index.html` is a new version in progress, with a new look and its own save. Stage 1 is ready: the home street, June, the garden, eight strange plants and the Last Bowl noodle bar. The game above is unchanged.
+`city/index.html` is a new version in progress, with a new look and its own save. Ready so far: the home street, June, the house, garden and roof, the Last Bowl noodle bar, then Market Street with Teo's garage, a parking garage and the Starlight cinema. There are twelve strange plants, and something to find in nearly every parked car. The game above is unchanged.
 
 Its checks are in `city/tests.html`. To run the story through the real menus, open the game, load `playthrough.js` from the browser console and call `playthrough()`; this replaces that browser's save.
 

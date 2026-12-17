@@ -140,6 +140,6 @@
     ink(q, 'M-60 -166 L60 -166', 4); both(q, 'M-56 -190 C-58 -170 -58 -170 -54 -168 L56 -168 C60 -172 58 -190 54 -192 Z', '#d8683a', 2.4); both(q, 'M-36 -212 C-42 -206 -42 -196 -36 -192 L38 -192 C44 -198 44 -208 38 -212 Z', '#4f8f86', 2.4); ink(q, 'M-26 -212 L-26 -168 M28 -212 L28 -168', 2, '#f4e0b8');
   });
   // the same cars in other colors, for the ones that are only passing through
-  const painted = {}; function tint(kind, hue) { const k = kind + hue; return painted[k] = painted[k] || sprite(340, 160, 170, 142, q => { q.filter = 'hue-rotate(' + hue + 'deg) saturate(1.1)'; root.Cars[kind](q, 0, 0); q.filter = 'none'; }); }
+  const painted = {}; function tint(kind, hue) { const k = kind + hue; return painted[k] = painted[k] || sprite(340, 160, 170, 142, q => { q.filter = typeof hue === 'string' ? hue : 'hue-rotate(' + hue + 'deg) saturate(1.1)'; root.Cars[kind](q, 0, 0); q.filter = 'none'; }); }
   root.Cars = { tint, targa, nsx, sportage, passat, maverick, van, estate };
 })(window);
