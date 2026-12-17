@@ -1,7 +1,7 @@
 // The rules of the home street. No drawing and no page here, so tests can play it on their own.
 (function (root) {
   'use strict';
-  const { u, hits, path, cover, wild, setNorth, BEDS, ROOFBEDS, ROOMS } = City;
+  const { u, hits, path, cover, wild, setNorth, setEast, BEDS, ROOFBEDS, ROOMS } = City;
   const DAY = 330, WALK = 172, RUN = 292;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -37,6 +37,11 @@
     meterweed: { name: 'Meterweed', plant: true, skip: 20, tip: 'Ticks. Chew it and you do not tire' },
     lanternpod: { name: 'Lanternpod', plant: true, heal: 25, tip: 'Glows when it is dark. Warm in the hand' },
     echomoss: { name: 'Echo moss', plant: true, hush: 60, tip: 'Swallows your footsteps. The lost hardly notice you' },
+    gauzeleaf: { name: 'Gauzeleaf', plant: true, heal: 45, tip: 'Soft as a bandage. Works as one' },
+    paperlily: { name: 'Paper lily', plant: true, hush: 50, tip: 'Folds itself into a boat. The lost stop to watch, and hardly notice you' },
+    dozewort: { name: 'Dozewort', plant: true, heal: 20, food: 12, tip: 'Smells of clean sheets' },
+    two: { name: 'The real one', food: 65, heal: 30, warm: 90, tip: 'Red and gold, turning slowly. TWO' },
+    reel: { name: 'Fishing reel', tool: true, tip: 'New line and everything. Somebody by the canal could use it' },
     popcorn: { name: 'Stale popcorn', food: 14, tip: 'Three months old. Honestly fine' },
     brakes: { name: 'Brake set', tool: true, tip: 'BRAKES. First on Teo’s list' },
     wiring: { name: 'Roll of wiring', tool: true, tip: 'WIRING. Second on Teo’s list' },
@@ -54,7 +59,10 @@
     torch: { name: 'Big torch', keep: true, tip: 'Dark places are less dark' },
     globe: { name: 'Snow globe', keep: true, tip: 'A tiny city. All its lights are on' },
     hula: { name: 'Dashboard dancer', keep: true, tip: 'Nods at everything you say' },
-    record: { name: 'Signed record', keep: true, tip: 'To Teo, who fixed the van. Twice' }
+    record: { name: 'Signed record', keep: true, tip: 'To Teo, who fixed the van. Twice' },
+    stetho: { name: 'Stethoscope', keep: true, tip: 'You tried it on one of the lost. A perfectly good heart' },
+    duck: { name: 'Rubber duck', keep: true, tip: 'Wearing a tiny surgical mask' },
+    hat: { name: 'Captain’s hat', keep: true, tip: 'June outranks you now' }
   };
   const PLANTS = [
     { id: 'hushbell', x: u(14.4), y: u(37.5), where: 'under the bus bench', note: 'Hums when it is quiet, and shuts if you run. The lost go still near it. Why would a flower do that?' },
@@ -68,7 +76,11 @@
     { id: 'popcornlily', north: true, x: u(62), y: u(-24.6), where: 'under the cinema marquee', note: 'Smells exactly like a cinema. It grew where the popcorn used to spill, so maybe they copy things.' },
     { id: 'meterweed', north: true, x: u(26), y: u(-23), where: 'up a parking meter on Market Street', note: 'It ticks. When you pick it, the meter next to it says EXPIRED.' },
     { id: 'lanternpod', north: true, x: u(33.2), y: u(-4.4), where: 'beside the green market stall', note: 'A little paper lantern with nobody’s candle in it. Brighter when somebody stands close.' },
-    { id: 'echomoss', north: true, x: u(36.9), y: u(-25), where: 'in the gap by the parking garage', note: 'I clapped next to it and heard nothing at all. It leans away from the canal. They all do.' }];
+    { id: 'echomoss', north: true, x: u(36.9), y: u(-25), where: 'in the gap by the parking garage', note: 'I clapped next to it and heard nothing at all. It leans away from the canal. They all do.' },
+    { id: 'gauzeleaf', east: true, x: u(148.6), y: u(-24.4), where: 'against the clinic wall', note: 'Woven, like cloth. Mara says she did not plant it. It grew toward the clinic the week the bandages ran out.' },
+    { id: 'paperlily', east: true, x: u(154.4), y: u(-40.4), where: 'on the edge of the canal, by the boat', note: 'The petals fold themselves into little boats and sail off. None of them has reached the other side.' },
+    { id: 'dozewort', east: true, x: u(181.6), y: u(-12), where: 'at the top of the canal park', night: true, note: 'Only opens when everybody should be in bed. It yawned. I yawned. We looked at each other.' }];
+  const area = q => q.east ? 2 : q.north ? 1 : 0, open = (s, q) => !q.north && !q.east || q.north && s.flags.north || q.east && s.flags.east;
 
   // ---------- The lost. Each one is a person with a habit. ----------
   const LOST = [
@@ -79,7 +91,9 @@
     { id: 'owner', at: [u(113), u(57.4)], look: 'b', title: 'The one who wipes the window', watched: 'Same patch of glass, every day. It is the cleanest window in the city.', calmed: 'When the lights came on, the cloth stopped. One hand flat on the glass, the way you would check an oven.' },
     { id: 'usher', north: true, at: [u(73.4), u(-24.9)], look: 'f', title: 'The one at the cinema', watched: 'Stands very straight by the door. Every few minutes, tears a ticket that is not there and points the way in.', calmed: 'Tore it in half, gave you the stub, and stood aside. The badge says DESMOND, HEAD USHER, 31 YEARS.' },
     { id: 'shopper', north: true, at: [u(36), u(-7.6)], beat: [[u(24), u(-7.6)], [u(37), u(-7.6)], [u(50), u(-7.6)], [u(63), u(-7.6)]], title: 'The one with the trolley', watched: 'Stops at every stall, squeezes something that is not there, and moves on. Very hard to please.', calmed: 'Squeezed the tomato, sniffed it, nodded once, and put exact change in your hand.' },
-    { id: 'busker', north: true, at: [u(88.6), u(-8.4)], look: 'f', title: 'The one in the square', watched: 'Left hand up, right hand moving. It took you a while to see it. There is no instrument.', calmed: 'The fingers remembered before the face did. It is the same slow song the radio plays.' }];
+    { id: 'busker', north: true, at: [u(88.6), u(-8.4)], look: 'f', title: 'The one in the square', watched: 'Left hand up, right hand moving. It took you a while to see it. There is no instrument.', calmed: 'The fingers remembered before the face did. It is the same slow song the radio plays.' },
+    { id: 'queue', east: true, at: [u(145.2), u(-23.6)], look: 's', title: 'The one in the queue', watched: 'A paper number, held up where somebody will see it. Number 43. Looks at the door, then at the number, very politely.', calmed: 'Heard the number, stood up straighter, and went in to sit down. Never once pushed in.' },
+    { id: 'angler', east: true, at: [u(184), u(-41)], look: 'b', title: 'The one by the water', watched: 'Casts, waits, winds in, casts again. There is no line on the rod. Has not caught anything in three months, and does not seem to mind.', calmed: 'Wound the new line on without looking. Those hands have done it ten thousand times.' }];
 
   const fresh = l => ({ id: l.id, x: l.at[0], y: l.at[1], mode: 'habit', dir: l.look || 'f', flip: false, moving: false, leg: 0, k: 0, fear: 0, stun: 0, lose: 0 });
   function create(seed) {
@@ -107,6 +121,10 @@
     [['june', 'June', '“I saw a light by the garage last night. High up. It blinked.”'], ['you', 'You', '“Blinked how?”'], ['june', 'June', '“Like it was being polite.”']]];
   const TEOSUPPER = [[N, '', 'Two chairs, and June’s bed pulled up to the table for a third. Teo has brought the kettle. It gets its own place.'], ['teo', 'Teo', '“This is a tomato.” He looks at it for a while. “I’d forgotten about tomatoes.”'], ['june', 'June', '“We’ve got LOADS.”'], ['teo', 'Teo', '“I drove past the clinic, the first week. The doctor there was counting who got sick and who didn’t. Said it didn’t make sense. Said she’d started asking people what they eat.”'], ['you', 'You', '“What they EAT?”'], ['teo', 'Teo', '“That’s what I said. Then they shut the bridge.”'], [N, '', 'June writes it on the wall, under TWO. It says: ASK THE DOCTOR.']];
   const FINALE = [[N, '', 'Two bowls on the counter. The radio finds its one station. Steam climbs the window.'], ['june', 'June', '“It’s nearly right. He used to put something else in it.”'], ['you', 'You', '“What?”'], ['june', 'June', '“I don’t know. Ask him.”'], ['owner', '', 'Outside, the cloth has stopped moving. He is looking at the bowls, not at you.'], ['owner', '', 'He lifts one hand and, very slowly, shakes his head. Then he holds two fingers up to the glass.'], ['you', 'You', '“…Two? Two what?”'], [N, '', 'They said nobody was left in there. Everybody said it.'], [N, '', 'You write it down: TWO.']];
+
+  const ju = (s, ...l) => s.flags.june ? l : [];
+  const MARASUPPER = s => [[N, '', 'Nobody has enough chairs. Mara has brought one from the waiting room. It still says PLEASE DO NOT REMOVE.'], ['teo', 'Teo', '“Four,” says Teo, counting cups. “Look at that. I’ll need a bigger kettle.”'], ['mara', 'Mara', '“This is the first thing I’ve eaten sitting down since the summer.” She eats the second bowl standing up, out of habit.'], ...ju(s, ['june', 'June', '“Is my mum at the Institute?”'], ['mara', 'Mara', '“She went across to help. She’s a very good nurse. That’s as much as I know, and I won’t pretend it’s more.”'], ['june', 'June', '“Okay.” She thinks about it. “She’ll like the drawing.”']), [N, '', 'You leave the lamp on in the window. Blink, blink, blink. It feels rude not to.']];
+  const REPLY = s => [[N, '', 'The basket is back. The bowl inside has been washed, and dried, and wrapped in a clean cloth.'], [N, '', 'Under it, a page torn from a lab book. The handwriting shakes a little.'], ['note', 'The note', '“WHAT IS IN THIS? Nine minutes. NINE. I had only a spoonful of it left to test. Please send the recipe. Please send more. — Imre, 4th floor.”'], ['note', '', '“P.S. I have kept the lights off so as not to worry anybody. I see now that was the wrong way round.”'], ...ju(s, [N, '', 'There is something on the back, in different writing. Smaller, and very fast.'], ['note', '', '“Who drew this? Who drew the sun?”'], ['june', 'June', 'June reads it. She reads it again. She folds it up very small and holds it in both hands.'], ['june', 'June', '“She does her esses like that,” says June.'])];
 
   // ---------- Places you can use. Each is { id, x, y, r, room, when, label, run } ----------
   const THINGS = [], on = (id, room, x, y, r, label, run, when) => THINGS.push({ id, room, x, y, r, label, run, when });
@@ -166,7 +184,7 @@
   }, s => !s.flags.lit);
   on('bowl-stove', 'bowl', 250, 52, 70, s => !s.flags.lit ? 'Look at the stove' : s.flags.potOn ? 'Cook' : has(s, 'pot') ? 'Put the stockpot on' : 'Look at the stove', s => { if (!s.flags.lit) return say(s, 'Six burners, all dead. It needs power first.'); if (s.flags.potOn) return emit(s, 'cook', { at: 'bowl' }); if (!has(s, 'pot')) return say(s, 'It works! But there is no pot anywhere near big enough. A shop might have one.'); give(s, 'pot', -1); s.flags.potOn = true; say(s, 'It fits perfectly. Of course it does.'); });
   text('bowl-recipe', 'bowl', 470, 46, 60, 'Read the recipe wall', { title: 'Painted straight onto the tiles', text: 'EMBER BOWL: noodles, a tomato, something hot.\n\nHUSH BROTH: noodles, the flower that hums. Do NOT boil it. (This is underlined four times.)\n\nAnd below, rubbed half away:\nTHE REAL ONE: noodles, tomato, and tw' });
-  text('bowl-radio', 'bowl', 600, 46, 50, 'Try the radio', s => ({ text: s.flags.lit ? 'One station. Slow guitar, no talking. Somebody somewhere is keeping it on.' : 'No power.' }));
+  text('bowl-radio', 'bowl', 600, 46, 50, 'Try the radio', s => ({ text: s.flags.lit ? s.flags.radio ? 'One station. Slow guitar, and every so often, your own voice, saying there is supper.' : 'One station. Slow guitar, no talking. Somebody somewhere is keeping it on.' : 'No power.' }));
   on('bowl-eat', 'bowl', 400, 186, 100, 'Eat here with June', s => { const k = has(s, 'ember') ? 'ember' : 'broth'; give(s, k, -1); s.p.hunger = 100; s.p.health = 100; s.flags.finale = true; talk(s, FINALE, 'end'); }, s => s.flags.june && !s.flags.finale && (has(s, 'ember') || has(s, 'broth')));
   text('bowl-sit', 'bowl', 400, 186, 100, 'Sit at the counter', s => ({ text: s.flags.finale ? 'Third stool from the left. It is yours now.' : !s.flags.june ? 'Six stools. It would be nicer with company.' : 'June has already chosen her stool. She would like a bowl of something made here.' }), s => s.flags.finale || !s.flags.june || !(has(s, 'ember') || has(s, 'broth')));
 
@@ -218,7 +236,7 @@
   once('brakes', 'deck', 420, 124, 'Take the brakes off the old coupe', { brakes: 1 }, 'Two hours, four knuckles, one full set of brakes. Sorry, whoever you are.', s => s.flags.teoHeard && !s.flags['teo-brakes']);
   text('coupe', 'deck', 420, 124, 80, 'Look at the old coupe', s => ({ text: s.flags.brakes ? 'Up on bricks now, and looking a bit hurt about it.' : 'The same shape as the orange one, but silver, and nobody has polished it in years. Leaves up to the sills.' }), s => s.flags.brakes || !s.flags.teoHeard);
   car('d-black', 'deck', 780, 124, 90, 'the black car', 'Backed in, facing the view, two folded chairs beside it. Somebody used to come up here for the sunsets.', { record: 1, peach: 1 }, 'A signed record on the passenger seat: TO TEO, WHO FIXED THE VAN. TWICE. He never picked it up.');
-  text('deck-view', 'deck', 600, 30, 120, 'Look out', () => ({ title: 'From the top deck', text: 'You can see right across the canal from here, round the back of the Halden Institute.\n\nIt is not completely dark. One window, top floor, left. It blinks twice. Then it waits, like somebody on the other end of a phone.' }));
+  text('deck-view', 'deck', 600, 30, 120, 'Look out', () => ({ title: 'From the top deck', text: 'You can see right across the canal from here, round the back of the Halden Institute.\n\nIt is not completely dark. One window, top floor, left. It blinks. It stops. It blinks again, then waits, like somebody on the other end of a phone.' }));
   on('cinema', null, u(71), u(-25.3), 54, s => s.flags.cine ? 'Go into the Starlight' : 'Try the door', s => { if (!s.flags.cine) { s.flags.cineTried = true; return say(s, 'An arm comes down across the door. Not rough. The other hand is held out, palm up, the way you would wait for a ticket.'); } enter(s, 'cinema', 200, 330); });
   exit('cinema', 200, 346, u(71), u(-24.7), 'Back to the street');
   once('popcorn', 'cinema', 160, 56, 'Look behind the counter', { popcorn: 2, coin: 1 }, 'Two boxes of popcorn. You try some. You have another.');
@@ -231,7 +249,7 @@
   once('stall-tea', null, u(43), u(-4.2), 'Look over the tea stall', { beans: 1, coin: 1 }, 'A price list, a jar of coins nobody took, and one tin of beans behind the urn.');
   text('stall-books', null, u(57), u(-4.6), 64, 'Look at the book stall', { title: 'A flyer, used as a bookmark', text: 'HALDEN INSTITUTE: VOLUNTEERS WANTED\n\n“We think the answer grows. Help us find where.”\n\nIt is dated two weeks before everyone got sick.' });
   text('barrier-west', null, u(2.4), u(-17), 70, 'Look past the barrier', 'More of the city, going on and on. The trees have joined hands over the road.\n\nNot today.');
-  text('barrier-east', null, u(123.4), u(-17), 70, 'Look past the barrier', 'Down the hill, the canal, and a footbridge with both gates shut. There is a light on in the clinic this side of it.\n\nSomebody is home. You will need a way through.');
+  text('barrier-east', null, u(123.4), u(-17), 70, 'Look past the barrier', s => ({ text: 'Down the road, the canal, and a footbridge with both gates shut. There is a light on in the clinic this side of it.\n\nThe barrier is chained to a lamp post, and this time the bolt is real. ' + (s.flags.teo ? 'You would need something strong, with a hook on it. Teo might know.' : 'You will need a way through.') }), s => !s.flags.east);
 
   // Teo's garage
   exit('garage', 400, 346, u(79), u(53.6), 'Go outside'); on('teo-in', 'garage', 440, 134, 78, 'Talk to Teo', s => teoTalk(s), s => night(s) >= 0.5 || !s.flags.teoLamp); on('teo-out', null, u(73.2), u(57.8), 76, 'Talk to Teo', s => teoTalk(s), s => !!s.flags.teoLamp && night(s) < 0.5);
@@ -239,9 +257,66 @@
   text('teo-radio', 'garage', 200, 66, 70, 'Look at the workbench', 'Everything is drawn around in marker, so it can be put back. There is an outline for every tool, and one for the mug.\n\nThe radio is on the same station as yours. Slow guitar, no talking.');
   function teoTalk(s) {
     const f = s.flags; if (has(s, 'record') && !f.recordGiven) { f.recordGiven = true; give(s, 'flare', 2); return talk(s, [['you', 'You', '“I think this is yours. It was on the top deck.”'], ['teo', 'Teo', '“That’s… I fixed their van.” He reads it again. “Twice. The second time was my fault.”'], ['teo', 'Teo', '“Hang on to it for me, would you? Put it on your shelf. I’ll come and visit it.”']]); }
+    if (f.teoSupper && !f.east) { f.east = true; setEast(true, f.bridge); emit(s, 'lit', {}); return talk(s, [['you', 'You', '“The barrier at the end of Market Street. That one really is bolted.”'], ['teo', 'Teo', '“To a lamp post. I know. I did it. I was in a bit of a state.” He looks at the orange car. “She’s got a tow hook, you know.”'], ['teo', 'Teo', '“Nobody’s ever asked her to tow anything. She’s a lady.” A pause. “Right. Get in.”'], [N, '', 'It takes nine slickpetals, one very long chain, and a noise you will never describe to anybody who loves cars.'], ['teo', 'Teo', '“That’s the road to the canal open. And the lamp post was like that when we got there.”']]); }
     if (!f.teoLamp) { f.teoLamp = true; return talk(s, [['teo', 'Teo', '“I fixed your street lamp, by the way. The one by the court. It’s been bothering me for ninety days.”'], ['you', 'You', '“Was that you, blinking a light up high at night?”'], ['teo', 'Teo', '“No. I thought that was YOU.”'], [N, '', 'You both look across the rooftops, toward the canal, for quite a long time.']]); }
     talk(s, [['teo', 'Teo', !f.teoSupper ? '“Supper tonight, right? I’ll bring the kettle. I don’t go anywhere without the kettle.”' : ['“Your truck drinks like a truck. We’ll want a whole bed of those slickpetals.”', f.cat ? '“That cat came by. It sat in the orange one for an hour. I didn’t like to say anything.”' : '“Something’s living in a gold car in the parking garage. It looked at me. I left.”', '“There’s a light on at the clinic, over by the canal. Somebody’s still working in there.”'][s.day % 3]]]);
   }
+
+  // ---------- The canal ----------
+  car('ambulance', null, u(133.4), u(-19.4), 96, 'the ambulance', 'Doors open, blankets folded, everything put back in its place. Whoever drove this expected to need it again.', { stetho: 1, bandage: 2 }, 'A stethoscope on the seat, and two bandages from the back. Mara has left a note: TAKE THEM. I COUNTED.');
+  car('staff', null, u(137), u(-11.5), 96, 'the doctor’s car', 'STAFF ONLY. A parking permit, eleven coffee cups, and a child’s seat full of medical journals.', { duck: 1, noodles: 1 }, 'On the dashboard, a rubber duck in a very small surgical mask. Somebody here was funny, before.');
+  car('pickup', null, u(180), u(-17), 110, 'the old pickup', 'Waders, a cool box, and a bumper sticker: I’D RATHER BE EXACTLY HERE.', { reel: 1, hat: 1 }, 'A fishing reel, still in its box, and a captain’s hat. There is no sign of a ship.');
+  on('clinic', null, u(140), u(-25.4), 54, s => s.flags.mara ? 'Go into the clinic' : 'Press the intercom', s => {
+    const f = s.flags; if (f.mara) return enter(s, 'clinic', 440, 342); f.mara = true; enter(s, 'clinic', 440, 342);
+    talk(s, [[N, 'The intercom', 'It crackles. Somewhere inside, something metal gets dropped.'], [N, 'The intercom', '“We’re open,” says a voice, and then, as if checking: “Are we open? Yes. Stand on the yellow line, please.”'], [N, 'The intercom', '“Fever? Cough? Any interest in walking in circles?”'], ['you', 'You', '“No. No. Not more than usual.”'], [N, 'The intercom', '“What did you have for breakfast?”'], ['you', 'You', '“…A tomato?”'], [N, '', 'The intercom says nothing for so long that you think it has broken.'], [N, 'The intercom', '“Say that again.”'], [N, '', 'Every bolt on the door opens at once.']]);
+  });
+  exit('clinic', 440, 352, u(140), u(-24.6), 'Go outside');
+  on('ward-in', 'clinic', 760, 26, 62, 'Through to the ward', s => enter(s, 'ward', 470, 350)); on('ward-out', 'ward', 470, 372, 60, 'Back to the waiting room', s => enter(s, 'clinic', 760, 60, 'f'));
+  on('caller', 'clinic', 190, 70, 76, s => s.flags.called ? 'Look at the desk' : 'Press NEXT PATIENT', s => {
+    if (s.flags.called) return say(s, 'NOW SERVING 43. They are doing very well, considering.'); s.flags.called = true; const l = s.lost.find(q => q.id === 'queue'); calm(s, l); l.x = u(140); l.y = u(-34); emit(s, 'lit', {});
+    talk(s, [[N, '', 'Ding. The sign on the wall thinks for a moment, and changes: NOW SERVING 43.'], ['queue', '', 'Outside, a paper number comes slowly down. Someone who has waited ninety days straightens a collar.'], ['queue', 'Number 43', '“…Thank you,” says nobody in particular. “No… no hurry.”'], ...ju(s, ['june', 'June', '“Can we call 44?”'], ['you', 'You', '“Is there a 44?”'], ['june', 'June', '“There might be.”'])]);
+  });
+  text('clinic-poster', 'clinic', 560, 40, 70, 'Read the posters', { title: 'On the waiting room wall', text: 'WASH YOUR HANDS.\n\nFEELING CONFUSED? ASK FOR MARA.\n\nAnd in marker, lower down: IF YOU CAN READ THIS YOU ARE PROBABLY FINE.' });
+  on('mara', 'ward', 470, 100, 84, s => !s.flags.cards && s.flags.maraMet ? 'Look at the cards with Mara' : 'Talk to Mara', s => maraTalk(s));
+  text('ward-rota', 'ward', 700, 66, 50, 'Read the rota', s => ({ title: 'Nights, last week of summer', text: 'Seven names. Five are crossed out, gently, with the date each of them got sick.\n\nADA: crossed over the bridge, day 4, with the last ambulance. “They need nurses.”\n\nMARA: every other box.' + (s.flags.june ? '\n\nJune is standing very close to the first name.' : '') }));
+  text('ward-window', 'ward', 130, 66, 60, 'Look at the windowsill', 'Eleven jam jars, and something strange growing in every one. They are all leaning the same way: toward the desk, where she works.\n\nA label says DO NOT TALK TO THEM. Under it, in the same handwriting: (they like it.)');
+  function maraTalk(s) {
+    const f = s.flags, low = ['noodles', 'redcoat', 'goldie'].filter(k => !has(s, k));
+    if (!f.maraMet) { f.maraMet = true; return talk(s, [['mara', 'Mara', '“You’re real. Good. I’ve been wrong about that twice.” She shakes your hand, then washes it. “Mara. I’m the doctor. I’m also the receptionist.”'], ['mara', 'Mara', '“Two hundred and fourteen people came through here. Two hundred and three got sick. Eleven didn’t. Same rooms, same air. I sat next to them. I’m one of them.”'], ['you', 'You', '“Why?”'], ['mara', 'Mara', '“That’s the wall.” It is a whole wall of cards, with string. “Ninety days I’ve looked at it. I think I’ve gone too close. You look.”']], 'cards'); }
+    if (!f.cards) return emit(s, 'cards', {});
+    if (f.cookTalk && !f.told) { f.told = true; return talk(s, [['you', 'You', '“He drank it, and he talked. He knew June. He said it needed salt.”'], ['mara', 'Mara', '“How long?”'], ['you', 'You', '“Four minutes. About.”'], ['mara', 'Mara', 'She sits down on the floor, quite carefully, as if it had been arranged. “Four minutes,” she says. “The best I ever got was a rash.”'], ['mara', 'Mara', '“So it’s food. It’s been SOUP. They’re all still in there, and it’s soup.”'], ['you', 'You', '“It doesn’t last.”'], ['mara', 'Mara', '“No. I can’t make it last, not with a microscope and a kettle. They could.” She nods at the window, at the long dark building over the water. “And somebody’s still in there. Same window, every night. It blinks at me. I’ve got pages of it, and I can’t read it.”'], ...ju(s, ['june', 'June', '“That says Ada.” June is at the rota. “That’s my mum. It says she went over the bridge.”'], [N, '', 'Nobody says anything. Mara holds out a hand, and June takes it, to be polite, and then doesn’t let go.']), ['mara', 'Mara', '“The bridge has a padlock. Three numbers. I don’t know them.” She stops. “…Oh, I am an IDIOT.”']]); }
+    if (f.cards && !f.sent && low.length) { low.forEach(k => give(s, k, 1)); return talk(s, [['mara', 'Mara', '“You’re short of something. Here. People used to pay me in vegetables.”']]); }
+    talk(s, [['mara', 'Mara', !f.cookTalk ? '“Two. Two what? Ask the man who cooked it. Or cook it yourself, and see what his face does.”' : !f.bridge ? '“Wait until dark, go and stand by the water, and count. I was so busy looking for a code. It’s just a NUMBER.”' : !f.sent ? '“Send them a bowl. If they’ve got one working freezer and half a brain, they’ll know what it is.”' : !f.maraSupper ? '“Supper? With a table? …I’ll bring a chair.”' : !f.reply ? '“Has anything come back? Go and look. I’m not nervous. I’m a doctor.”' : ['“Nine minutes, over there. Four over here. It’s the same soup. What are they doing to it?”', '“I slept six hours. I’ve written it on the chart.”', '“The plants all lean toward people. Had you noticed? I’d stopped noticing.”'][s.day % 3]]]);
+  }
+  // the cards: [theory, what Mara says]. Only one of them fits everybody
+  const CARDS = [['HALIMA, 61', 'Piano teacher. Tap water. “Haven’t been on a bus since 1988.” Same stool, every Tuesday.'], ['OWEN, 29', 'Night porter. Bottled water. Takes the 9. In his pocket: four receipts, all for THE REAL ONE.'], ['SISTER BERNADETTE, 70', 'Tap water. Walks everywhere. Carries her own chopsticks.'], ['MARCUS, 40', 'Courier. Bottled water. Has the key to a restaurant he does not work at.'], ['IFE AND TAYO, 7', 'Twins. Tap water. Take the 9. “Mum says if we’re good we get noodles. We’re always good.”'], ['MARA, 44', 'Coffee. Works late. Only one place on the way home still has a light on.']];
+  const THEORIES = [['They drank the same water', '“Half of them drink out of bottles. I tried water first. Everybody tries water first.”'], ['They all took the 9 bus', '“Halima hasn’t been on a bus since 1988. She’s quite firm about it.”'], ['They all ate at Last Bowl', ''], ['They were just lucky', '“Eleven people? I’m not writing LUCK on a medical chart.” She looks tempted.']];
+  function theory(s, i) {
+    if (i !== 2) return THEORIES[i][1]; s.flags.cards = true; give(s, 'goldie', 2); give(s, 'noodles', 1);
+    talk(s, [['mara', 'Mara', 'She looks at the cards. She looks at her own card. “I had that every Thursday,” she says. “I had it on the way HOME.”'], ['mara', 'Mara', '“What did he put in it?”'], ['you', 'You', '“He won’t say. He can’t say. But he did this.” You hold up two fingers.'], ...ju(s, ['june', 'June', '“It’s on the wall in the noodle place! THE REAL ONE. Noodles, tomato, and TW. And then it’s rubbed out.”']), ['you', 'You', '“Two. It isn’t two of something else. It’s two tomatoes. Two KINDS.”'], ['mara', 'Mara', '“A red one and a gold one.” She is already filling your bag from the windowsill. “Go. Cook it on his stove. And give the first one to him.”']]); return null;
+  }
+  // the towpath
+  text('cottage', null, u(182), u(-28.4), 56, 'Try the door', 'LOCK KEEPER. Shut up neatly, with the milk cancelled. A notice: THE FOOTBRIDGE IS CLOSED. I HAVE GIVEN THE NUMBER TO THE INSTITUTE, SINCE IT IS THEM THAT WANTS IT SHUT.');
+  on('viewer', null, u(167), u(-39.6), 60, 'Look through the viewer', s => { if (night(s) < 0.5) return emit(s, 'note', { text: 'The Halden Institute, close enough to count the bricks. Every window dark, and the sun on all the glass.\n\nYou would see more at night. There is a bench.' }); s.flags.sawBlink = true; emit(s, 'note', { title: 'Fourth floor, on the left', text: 'A desk lamp, and a hand over it.\n\nBlink, blink, blink.\n\nBlink.\n\nBlink, blink.\n\nThen a long wait. Then the same again, just as patient. Somebody has been doing this every night for three months.' }); });
+  on('quay-sit', null, u(160.4), u(-32.4), 66, 'Sit until dark', s => { s.clock = DAY * 0.96; s.p.stamina = 100; s.p.hunger = clamp(s.p.hunger - 8, 0, 100); say(s, 'The water goes pink, then purple, then black. Over the canal, one window wakes up.'); }, s => s.clock < DAY * 0.9);
+  text('quay-dark', null, u(160.4), u(-32.4), 66, 'Watch the window', 'Blink, blink, blink. Blink. Blink, blink. And a long wait.\n\nIt is a comfortable bench.', s => s.clock >= DAY * 0.9);
+  on('bridge', null, u(172.7), u(-40.4), 70, s => s.flags.told ? 'Try the padlock' : 'Look at the gate', s => s.flags.told ? emit(s, 'lock', {}) : emit(s, 'note', { text: 'A tall iron gate, and a padlock with three number wheels. Past it the footbridge climbs over the water to another gate, just as shut.\n\nOn the other side: the Halden Institute, very white and very quiet.' }), s => !s.flags.bridge);
+  function unlock(s, code) { if (code !== '312') return false; s.flags.bridge = true; setEast(s.flags.east, true); emit(s, 'lit', {}); say(s, 'Three. One. Two. The padlock drops open as if it had been waiting.'); return true; }
+  on('basket', null, u(172.7), u(-53.2), 80, s => s.flags.reply ? 'Look across' : s.flags.maraSupper ? 'Look in the basket' : s.flags.sent ? 'Look at the rope' : has(s, 'two') ? 'Put the bowl in the basket' : 'Look at the basket', s => {
+    const f = s.flags; if (f.reply) return say(s, 'Somebody on the fourth floor waves. You wave back. It goes on for quite a while.');
+    if (f.maraSupper) { f.reply = true; return talk(s, REPLY(s), 'end3'); }
+    if (f.sent) return say(s, 'The basket is still on the far side. Give them until morning.');
+    if (!has(s, 'two')) return emit(s, 'note', { text: 'The far gate is locked from the other side. But there is a pulley, a rope, and a bicycle basket with a label: FOR SAMPLES. PLEASE RING.\n\nThe bell still works. You could send them something. You know exactly what.' });
+    give(s, 'two', -1); f.sent = true; emit(s, 'lit', {}); talk(s, [[N, '', 'You wedge the bowl in with your scarf and put the lid on. Red and gold, still turning.'], ...ju(s, ['june', 'June', '“Wait.” June puts a drawing on top. It is the sun, and the cat, and everybody with very big hands.']), [N, '', 'The pulley squeaks all the way across. The basket bumps against the far gate, and you ring the bell.'], [N, '', 'For a moment, nothing. Then, on the fourth floor, the light comes on. It does not blink. It stays on.'], ['you', 'You', '“Somebody’s home.”']]);
+  });
+  // the narrowboat
+  door('boat', u(161), u(-40.7), 'Step aboard', 'boat', 410, 150); exit('boat', 410, 204, u(161), u(-40), 'Back to the towpath');
+  text('boat-photo', 'boat', 130, 66, 60, 'Look at the photograph', s => ({ text: 'Four people on the roof of this boat, squinting, with instruments. THE LOW SUNDAYS, it says, and a date two summers ago.\n\nYou know the one in the yellow jacket. ' + (s.seenLost.busker > 1 ? 'You gave back the ukulele.' : 'You have seen that jacket in the square on Market Street, playing nothing at all.') }));
+  once('boat-tin', 'boat', 380, 62, 'Look in the galley', { peach: 1, beans: 1, redcoat: 1 }, 'Peaches, beans, and one redcoat growing out of the sink. Boats are damp.');
+  on('boat-radio', 'boat', 670, 70, 80, s => s.flags.radio ? 'Listen to the radio' : 'Look at the radio set', s => {
+    if (s.flags.radio) return say(s, 'The slow guitar. Then your own voice, saying there is supper. You sound nice, actually.'); s.flags.radio = true; emit(s, 'song', {});
+    talk(s, [[N, '', 'A tape machine, a car battery and a tall wire going out of the roof. The tape goes round and round. Slow guitar, no talking.'], [N, '', 'So this is the one station.'], [N, '', 'A note is taped to it: “If it stops, turn it over. Gone to find the others. Somebody should keep something on. — R.”'], ['you', 'You', 'There is a microphone. You press the button before you can think about it. “Hello. Um. There’s supper. The red building, across from the basketball court. Most nights.”'], ...ju(s, ['june', 'June', s.flags.cat ? '“We have a CAT,” June adds, very close to the microphone.' : '“Bring your own CHAIR,” June adds, very close to the microphone.']), [N, '', 'You let go of the button. The guitar comes back. It sounds a bit less lonely, or you do.']]);
+  });
 
   // Small finds
   once('ball', null, u(34), u(58.6), 'Pick up the tennis ball', { ball: 1 }, 'A tennis ball, chewed nearly flat.');
@@ -250,7 +325,7 @@
   // Strange plants
   PLANTS.forEach(q => on('plant-' + q.id, null, q.x, q.y + 6, 60, 'Pick the ' + ITEMS[q.id].name.toLowerCase(), s => {
     s.plants[q.id] = s.day + 2; const first = !s.seenPlants[q.id]; s.seenPlants[q.id] = true; give(s, q.id, 1); if (first) say(s, 'New in your notebook: ' + ITEMS[q.id].name + '.');
-    if (first && PLANTS.filter(p => !p.north === !q.north).every(p => s.seenPlants[p.id])) { give(s, 'bandage', 2); give(s, 'flare', 2); say(s, 'That is every strange plant around here. June has drawn you a medal.'); }
+    if (first && PLANTS.filter(p => area(p) === area(q)).every(p => s.seenPlants[p.id])) { give(s, 'bandage', 2); give(s, 'flare', 2); say(s, 'That is every strange plant around here. June has drawn you a medal.'); }
   }, s => ready(s, q) && openness(s, q) > 0.6));
   const ready = (s, q) => (s.plants[q.id] || 0) <= s.day;
   function openness(s, q) { if (q.night) return night(s); return q.id === 'hushbell' ? (s.hushOpen == null ? 1 : s.hushOpen) : 1; }
@@ -261,17 +336,20 @@
   text('june-hungry', null, J + 6, u(21.1), 84, 'Wave', 'She waves back, then rubs her stomach. Something from your cupboard, maybe. Something sweet.', s => s.june.mode === 'perch' && !has(s, 'peach'));
   function juneTalk(s) {
     if (!s.flags.june) { s.flags.june = s.flags.juneMet = true; give(s, 'can', 4); s.june.mode = 'follow'; return talk(s, juneFirst(s)); }
-    const f = s.flags, t = !s.seenPlants.hushbell ? '“There’s a flower under the bus bench that hums. It shuts if you run. The bus lady likes it.”' : !s.seenLost.rosa || s.seenLost.rosa < 2 ? '“Give the bus lady the humming flower. Just hold it out.”' : !f.lit ? '“The noodle place just needs a car battery. The boring car has one.”' : !f.potOn ? '“You need a BIG pot. The grocer has one. Go in the side.”' : !f.finale ? '“Can we have noodles? At the counter? I have a stool.”' : !f.teoHeard ? '“Somebody’s in the garage. There’s a mug. Knock, and I’ll show you how to do it properly.”' : !f.north ? '“He said the barrier on Quince isn’t really bolted. Let’s go and PUSH it.”' : !f.brakes ? '“The brakes are on the roof of the parking garage. Can we look in ALL the cars?”' : !f.wiring && !f.cine ? (has(s, 'ticket') ? '“The man at the cinema wants a ticket. You HAVE a ticket.”' : '“The cinema man won’t let you in without a ticket. People leave tickets in cars.”') : !f.wiring ? '“The projector! It’s in the cinema. It’s huge.”' : !f['teo-hope'] && !has(s, 'slickpetal') ? '“There’s a flower next to the garage that smells like a bus. Is that hope?”' : !f.teo ? '“Take it to him! Take it to him!”' : !f.teoSupper ? '“Teo’s coming to supper. He’s bringing a KETTLE.”' : '“Two what, do you think?”';
+    const f = s.flags, t = !s.seenPlants.hushbell ? '“There’s a flower under the bus bench that hums. It shuts if you run. The bus lady likes it.”' : !s.seenLost.rosa || s.seenLost.rosa < 2 ? '“Give the bus lady the humming flower. Just hold it out.”' : !f.lit ? '“The noodle place just needs a car battery. The boring car has one.”' : !f.potOn ? '“You need a BIG pot. The grocer has one. Go in the side.”' : !f.finale ? '“Can we have noodles? At the counter? I have a stool.”' : !f.teoHeard ? '“Somebody’s in the garage. There’s a mug. Knock, and I’ll show you how to do it properly.”' : !f.north ? '“He said the barrier on Quince isn’t really bolted. Let’s go and PUSH it.”' : !f.brakes ? '“The brakes are on the roof of the parking garage. Can we look in ALL the cars?”' : !f.wiring && !f.cine ? (has(s, 'ticket') ? '“The man at the cinema wants a ticket. You HAVE a ticket.”' : '“The cinema man won’t let you in without a ticket. People leave tickets in cars.”') : !f.wiring ? '“The projector! It’s in the cinema. It’s huge.”' : !f['teo-hope'] && !has(s, 'slickpetal') ? '“There’s a flower next to the garage that smells like a bus. Is that hope?”' : !f.teo ? '“Take it to him! Take it to him!”' : !f.teoSupper ? '“Teo’s coming to supper. He’s bringing a KETTLE.”' : !f.east ? '“Teo’s car has a HOOK on it. I looked.”' : !f.mara ? '“There’s a button on the clinic door. Can I press it? You press it.”' : !f.cards ? '“She’s got string on her wall. I’d like string.”' : !f.cookTalk ? (has(s, 'two') ? '“Give it to him! He’s outside the noodle place. He’s ALWAYS outside the noodle place.”' : '“A red one and a gold one. On the big stove. I’ll count.”') : !f.told ? '“He called me Junebug.” She has said this four times.' : !f.bridge ? '“It’s blinking a NUMBER. We have to go when it’s dark.”' : !f.sent ? '“I’ve done a drawing for the basket. It’s got everybody in.”' : !f.maraSupper ? '“FOUR people. We need more chairs.”' : !f.reply ? '“Can we look in the basket? Can we look NOW?”' : '“She does her esses like that.”';
     talk(s, [['june', 'June', t]]);
   }
 
   // Meeting the lost with something kind in your hand
   function calm(s, l, secs) { l.mode = 'calm'; l.k = secs || 1e9; l.moving = false; l.fear = 0; s.seenLost[l.id] = 2; }
   function lostAct(s, l) {
-    const p = s.p, d = dist(p, l); if (d > 130 || l.mode === 'calm' && l.k > 1e6) return null;
+    const p = s.p, d = dist(p, l);
+    if (l.id === 'owner' && d < 130 && has(s, 'two') && !s.flags.cookTalk) return { label: 'Hold out the bowl', run: () => { give(s, 'two', -1); s.flags.cookTalk = true; calm(s, l); talk(s, [['owner', '', 'He looks into the bowl for a long time. Two colors, turning slowly round each other.'], ['owner', '', 'He takes it in both hands. He drinks it standing up, the way cooks do.'], [N, '', 'The gray goes out of his face like a tide going out.'], ['cook', 'The cook', '“…Needs salt.”'], ...ju(s, ['june', 'June', '“You TALKED.”'], ['cook', 'The cook', '“Junebug.” He looks down at her, and his whole face comes back. “You got tall. Are you eating?”']), ['you', 'You', '“What’s your name?”'], ['cook', 'Sam', '“Sam. It’s on the license.” He looks at his hands. “Two. I kept saying it. Red for the body, gold so it stays. My mother’s. Never use just the one.”'], ['cook', 'Sam', '“It was very… far away, where I was. I could see you all in the window. It was nice. It was like television.”'], [N, '', 'Four minutes. You count them. Then, slowly, the gray comes back in.'], ['owner', '', 'But he keeps hold of the bowl. And when June takes his sleeve, he looks to see who it is.'], ['you', 'You', '“It works. It works, and it doesn’t last.”']]); } };
+    if (d > 130 || l.mode === 'calm' && l.k > 1e6) return null;
     if (l.id === 'dog' && has(s, 'ball')) return { label: 'Hold out the tennis ball', run: () => { give(s, 'ball', -1); calm(s, l); talk(s, [['dog', 'The one with the lead', 'The hands come up, and for a second you are ready to run.'], ['dog', '', 'They take the ball. Very gently, with both hands. The lead swings, and you can read the tag: BISCUIT.'], [N, '', 'Far off, past the park, something barks. Once.']]); } };
     if (l.id === 'usher' && has(s, 'ticket')) return { label: 'Hand over the ticket', run: () => { give(s, 'ticket', -1); calm(s, l); s.flags.cine = true; talk(s, [['usher', 'The one at the cinema', 'It looks at the ticket. It looks at you. Very carefully, along the dotted line, it tears it in half.'], ['usher', 'Desmond', '“…Row F,” says a voice like a door that has not been opened in months. “Enjoy… the…”'], [N, '', 'He stands aside and points the way with one white glove. The badge says HEAD USHER, 31 YEARS.']]); } };
     if (l.id === 'shopper' && (has(s, 'redcoat') || has(s, 'goldie'))) return { label: 'Hold out a tomato', run: () => { give(s, has(s, 'redcoat') ? 'redcoat' : 'goldie', -1); calm(s, l); give(s, 'coin', 3); talk(s, [['shopper', 'The one with the trolley', 'It stops. It takes the tomato out of your hand and squeezes it, and sniffs the top, and holds it up to the light.'], ['shopper', '', 'One nod. Then it opens a small purse and counts out exact change.'], [N, '', 'You have just been paid for a tomato. It is the most normal thing that has happened in three months.']]); } };
+    if (l.id === 'angler' && has(s, 'reel')) return { label: 'Hold out the fishing reel', run: () => { give(s, 'reel', -1); calm(s, l); give(s, 'coin', 2); give(s, 'beans', 1); talk(s, [['angler', 'The one by the water', 'It turns the reel over once. Then the hands just do it: click, thread, wind, knot. It takes about nine seconds.'], ['angler', '', 'Cast. Wait. And then, for the first time in three months, a bite.'], [N, '', 'It is a tin of beans. It is handed to you with enormous dignity.']]); } };
     if (l.id === 'busker' && has(s, 'ukulele')) return { label: 'Hold out the ukulele', run: () => { give(s, 'ukulele', -1); calm(s, l); emit(s, 'song', {}); talk(s, [['busker', 'The one in the square', 'The hand stops halfway through a chord that was never there.'], ['busker', '', 'It takes the ukulele the way you would take a sleeping cat. Then it plays. Slowly at first. Then not slowly.'], ...(s.flags.june ? [['june', 'June', '“That’s the song on the radio.”'], ['you', 'You', '“Yeah. So who’s playing it on the radio?”']] : [])]); } };
     if (has(s, 'hushbell') && l.mode !== 'calm') return { label: 'Hold out the hushbell', run: () => {
       give(s, 'hushbell', -1); const first = (s.seenLost[l.id] || 0) < 2;
@@ -298,13 +376,14 @@
     give(s, k, -1); p.hunger = clamp(p.hunger + (i.food || 0), 0, 100); p.health = clamp(p.health + (i.heal || 0), 0, 100);
     if (i.warm) p.warm = i.warm; if (i.hush) p.hush = i.hush; if (i.skip) { p.skip = i.skip; p.stamina = 100; p.tired = false; } if (i.smoke) p.smoke = i.smoke; return true;
   }
-  const RECIPES = [{ k: 'soup', needs: { tomato: 2 }, at: 'any' }, { k: 'plain', needs: { noodles: 1, tomato: 1 }, at: 'any' }, { k: 'ember', needs: { noodles: 1, tomato: 1, emberleaf: 1 }, at: 'bowl' }, { k: 'broth', needs: { noodles: 1, hushbell: 1 }, at: 'bowl' }];
+  const RECIPES = [{ k: 'soup', needs: { tomato: 2 }, at: 'any' }, { k: 'plain', needs: { noodles: 1, tomato: 1 }, at: 'any' }, { k: 'ember', needs: { noodles: 1, tomato: 1, emberleaf: 1 }, at: 'bowl' }, { k: 'broth', needs: { noodles: 1, hushbell: 1 }, at: 'bowl' }, { k: 'two', needs: { noodles: 1, redcoat: 1, goldie: 1 }, at: 'bowl', when: s => s.flags.cards }];
   const stock = (s, k) => k === 'tomato' ? has(s, 'redcoat') + has(s, 'goldie') : has(s, k);
   const canCook = (s, r) => Object.keys(r.needs).every(k => stock(s, k) >= r.needs[k]);
-  function cook(s, k) { const r = RECIPES.find(q => q.k === k); if (!r || !canCook(s, r)) return false; Object.keys(r.needs).forEach(n => { for (let i = 0; i < r.needs[n]; i++) give(s, n === 'tomato' ? (has(s, 'redcoat') > has(s, 'goldie') ? 'redcoat' : 'goldie') : n, -1); }); give(s, k, 1); s.flags.cooked = true; if (r.at === 'bowl') s.flags.bowlCooked = true; return true; }
+  function cook(s, k) { const r = RECIPES.find(q => q.k === k); if (!r || r.when && !r.when(s) || !canCook(s, r)) return false; Object.keys(r.needs).forEach(n => { for (let i = 0; i < r.needs[n]; i++) give(s, n === 'tomato' ? (has(s, 'redcoat') > has(s, 'goldie') ? 'redcoat' : 'goldie') : n, -1); }); give(s, k, 1); s.flags.cooked = true; if (k === 'two') say(s, 'Red, then gold. They turn slowly round each other and do not mix.'); if (r.at === 'bowl') s.flags.bowlCooked = true; return true; }
   function plant(s, bed, k) { if (s.beds[bed] || !has(s, k)) return false; give(s, k, -1); s.beds[bed] = { k, n: 2, wet: false }; s.flags.planted = true; return true; }
   function supper(s, k) { // one dish for the table, then bed
     const i = ITEMS[k]; if (!has(s, k) || !i.food) return false; give(s, k, -1); s.p.hunger = clamp(s.p.hunger + i.food + 15, 0, 100); s.suppers++;
+    if (s.flags.sent && !s.flags.maraSupper) { s.flags.maraSupper = true; talk(s, MARASUPPER(s), 'sleep'); return true; }
     if (s.flags.teo && !s.flags.teoSupper) { s.flags.teoSupper = true; talk(s, TEOSUPPER, 'sleep'); return true; }
     if (s.flags.june) { s.flags.juneSupper = true; const lines = SCENES[s.scenes]; if (lines) { s.scenes++; talk(s, lines, 'sleep'); return true; } } sleep(s); return true;
   }
@@ -325,7 +404,7 @@
     if (o.pi >= o.path.length - 1) return go(o, x, y, sp, dt); go(o, o.path[o.pi][0], o.path[o.pi][1], sp, dt); return false;
   }
   function step(s, k, dt) {
-    const p = s.p, dark = night(s); s.time += dt; setNorth(s.flags.north); if (!s.flags.finaleOpen) s.clock = Math.min(DAY, s.clock + dt);
+    const p = s.p, dark = night(s); s.time += dt; setNorth(s.flags.north); setEast(s.flags.east, s.flags.bridge); if (!s.flags.finaleOpen) s.clock = Math.min(DAY, s.clock + dt);
     ['warm', 'hush', 'skip', 'smoke', 'bump'].forEach(n => { p[n] = Math.max(0, p[n] - dt); });
     const l = Math.hypot(k.x, k.y) || 1; p.moving = !!(k.x || k.y); p.duck = !!k.duck && !p.room; p.run = p.moving && !!k.run && !p.tired && !p.duck;
     if (p.moving) { const sp = (p.duck ? 58 : p.run ? RUN : WALK) * (p.hunger <= 0 ? 0.82 : 1); face(p, k.x, k.y); walk(p, k.x / l * sp * dt, k.y / l * sp * 0.88 * dt, 11, p.room); }
@@ -399,12 +478,21 @@
     g(f.wiring, 'WIRING: look in the Starlight cinema', f.cine ? 'It is by the projector.' : b.ticket ? 'Hand your ticket to the one at the cinema door.' : 'The one at the door wants a ticket. Somebody left one in a car in the parking garage.');
     g(f['teo-hope'] || b.slickpetal, 'HOPE: find something that smells like an engine', 'A strange plant called slickpetal grows on the oil patch beside the garage.');
     g(f.teo, 'Take Teo his three things', 'Pass them through the garage door.');
-    g(f.teoSupper, 'Have everyone to supper', 'Go home this evening and press E at the table.');
+    g(f.teoSupper, 'Have Teo to supper', 'Go home this evening and press E at the table.');
+    g(f.east, 'Get past the barrier on Market Street', 'The one at the east end is really bolted. Teo has a car with a tow hook. Ask him.');
+    g(f.mara, 'Ask the doctor', 'The clinic is past the barrier, at the east end of Market Street. Press the intercom.');
+    g(f.cards, 'Work out what the eleven have in common', 'Talk to Mara in the ward, behind the waiting room, and read her cards.');
+    g(f.cookTalk, b.two ? 'Take the bowl to the cook' : 'Cook the real one', b.two ? 'He is outside Last Bowl, where he always is.' : 'On the big stove at Last Bowl: noodles, one redcoat, one goldie. Mara gives you anything you are short of.');
+    g(f.told, 'Tell Mara it worked', 'For four minutes. She will want to know.');
+    g(f.bridge, 'Open the footbridge', 'The padlock wants three numbers. After dark, sit on the bench by the canal and count what the window does.');
+    g(f.sent, 'Send a bowl across the canal', b.two ? 'Put it in the basket, in the middle of the footbridge.' : 'Cook one more real one at Last Bowl, then take it out onto the footbridge.');
+    g(f.maraSupper, 'Have everyone to supper', 'All four of you. Go home this evening and press E at the table.');
+    g(f.reply, 'See if anybody answered', 'Look in the basket on the footbridge.');
     return out;
   }
   const save = s => JSON.stringify(Object.assign({}, s, { events: [], flares: [], cans: [], alarm: 0, lost: s.lost.map(l => Object.assign({}, l, { path: null })), june: Object.assign({}, s.june, { path: null }) }));
   function load(t) { const s = JSON.parse(t); if (!s || s.v !== 1 || !s.p || !s.lost || !Array.isArray(s.lost)) throw new Error('not a save'); s.lost = LOST.map(l => s.lost.find(q => q.id === l.id) || fresh(l)); // older saves know fewer people
     s.lost.forEach(l => { if (l.k == null) l.k = 1e9; }); return s; }
   const KEEPS = Object.keys(ITEMS).filter(k => ITEMS[k].keep);
-  root.Sim = { CARFINDS, KEEPS, DAY, ITEMS, PLANTS, LOST, THINGS, RECIPES, J, create, step, act, use, cook, canCook, stock, plant, supper, sleep, goals, night, openness, ready, save, load, has, give };
+  root.Sim = { CARDS, THEORIES, theory, unlock, open, CARFINDS, KEEPS, DAY, ITEMS, PLANTS, LOST, THINGS, RECIPES, J, create, step, act, use, cook, canCook, stock, plant, supper, sleep, goals, night, openness, ready, save, load, has, give };
 })(window);

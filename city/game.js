@@ -26,11 +26,11 @@
   function sayStep(dt) { if (sayLeft > 0) { sayLeft -= dt; if (sayLeft <= 0.4) $('say').className = ''; return; } if (queue.length) { const t = queue.shift(); $('say').textContent = t; $('say').className = 'on'; sayLeft = 2 + t.length * 0.052; } }
   function dialog(lines, then) { talk = { lines, i: 0, then }; mode = 'talk'; keys = {}; $('talk').hidden = false; $('hud').hidden = true; showLine(); }
   function showLine() { const l = talk.lines[talk.i], f = l[0] && People.FACE[l[0]]; $('face').hidden = !f; if (f) { const q = $('face').getContext('2d'); q.setTransform(2, 0, 0, 2, 0, 0); People.portrait(q, f); } $('who').textContent = l[1] || ''; $('line').textContent = l[2]; play('line'); }
-  function nextLine() { if (!talk) return; if (++talk.i < talk.lines.length) return showLine(); const then = talk.then; talk = null; $('talk').hidden = true; resume(); if (then === 'sleep') Sim.sleep(S); else if (then === 'end') open('end'); }
+  function nextLine() { if (!talk) return; if (++talk.i < talk.lines.length) return showLine(); const then = talk.then; talk = null; $('talk').hidden = true; resume(); if (then === 'sleep') Sim.sleep(S); else if (PANELS[then]) open(then); }
   function resume() { mode = 'play'; $('hud').hidden = false; keys = {}; press = {}; }
 
   // ---------- Little pictures for the bag ----------
-  const TIN = { peach: ['#e9a24a', '#fff0d0'], beans: ['#4f8a8a', '#f4d8a0'], noodles: ['#e8c060', '#c4453e'] }, SOUPS = { soup: ['#e8623c', '#ffb080'], plain: ['#e8a25c', '#fff0c8'], ember: ['#d83a24', '#ffc04a'], broth: ['#58b8b0', '#c8fff4'] };
+  const TIN = { peach: ['#e9a24a', '#fff0d0'], beans: ['#4f8a8a', '#f4d8a0'], noodles: ['#e8c060', '#c4453e'] }, SOUPS = { soup: ['#e8623c', '#ffb080'], plain: ['#e8a25c', '#fff0c8'], ember: ['#d83a24', '#ffc04a'], broth: ['#58b8b0', '#c8fff4'], two: ['#e0503a', '#ffc83a'] };
   function icon(k) {
     const c = document.createElement('canvas'), q = c.getContext('2d'); c.width = c.height = 152; c.style.width = c.style.height = '64px'; q.scale(2, 2); q.translate(38, 62); q.lineJoin = q.lineCap = 'round';
     const block = (x, y, w, h, col) => { q.fillStyle = INK; q.fillRect(x - 3, y - 3, w + 6, h + 6); q.fillStyle = col; q.fillRect(x, y, w, h); }, tin = (a, b) => { block(-13, -38, 26, 37, a); q.fillStyle = b; q.fillRect(-13, -28, 26, 15); oval(q, 0, -39, 14, 4.6, INK); oval(q, 0, -40, 12, 3.4, '#d8ccd4'); };
@@ -78,37 +78,52 @@
     note(c, o) { if (o.title) c.append(make('h2', o.title)); c.append(make('p', o.text), button('Close [E]', close)); },
     cook(c, o) {
       c.append(make('h2', o.at === 'bowl' ? 'The big stove' : 'Your stove'));
-      slots(c, Sim.RECIPES.map(r => { const here = r.at === 'any' || o.at === 'bowl', ok = here && Sim.canCook(S, r), need = Object.keys(r.needs).map(k => (r.needs[k] > 1 ? r.needs[k] + ' ' : '') + k + (r.needs[k] > 1 ? 'es' : '') + (Sim.stock(S, k) >= r.needs[k] ? ' ✓' : ' ✗')).join(', '), e = slot(r.k, 1, need, () => { if (Sim.cook(S, r.k)) { play('got'); drain(); fillPanel(); } }, ok ? 'Cook it' : here ? 'Missing something' : 'Needs the big stove at Last Bowl'); e.disabled = !ok; return e; }));
+      slots(c, Sim.RECIPES.filter(r => !r.when || r.when(S)).map(r => { const here = r.at === 'any' || o.at === 'bowl', ok = here && Sim.canCook(S, r), need = Object.keys(r.needs).map(k => (r.needs[k] > 1 ? r.needs[k] + ' ' : '') + k + (r.needs[k] > 1 ? 'es' : '') + (Sim.stock(S, k) >= r.needs[k] ? ' ✓' : ' ✗')).join(', '), e = slot(r.k, 1, need, () => { if (Sim.cook(S, r.k)) { play('got'); drain(); fillPanel(); } }, ok ? 'Cook it' : here ? 'Missing something' : 'Needs the big stove at Last Bowl'); e.disabled = !ok; return e; }));
       const made = Object.keys(SOUPS).filter(k => Sim.has(S, k)).map(k => Sim.ITEMS[k].name + (Sim.has(S, k) > 1 ? ' × ' + Sim.has(S, k) : '')); if (made.length) c.append(make('p', '\nIn your bag: ' + made.join(', '))); c.append(button('Done', close));
     },
     plant(c, o) { c.append(make('h2', 'Plant what?'), make('p', 'One tomato fills a bed. Two nights later you pick three.')); slots(c, ['redcoat', 'goldie'].filter(k => Sim.has(S, k)).map(k => slot(k, Sim.has(S, k), '', () => { Sim.plant(S, o.bed, k); S.events.length = 0; play('got'); say('Planted. It should be ready in two nights.'); close(); }, 'Plant'))); c.append(button('Not now', close)); },
     supper(c) {
-      const ks = Object.keys(Sim.ITEMS).filter(k => Sim.has(S, k) && Sim.ITEMS[k].food); c.append(make('h2', S.flags.june ? 'Supper for two' : 'Supper'), make('p', ks.length ? 'Pick something for the table. After supper you sleep until morning.' : 'There is nothing in your bag to eat. You can still go to bed.'));
+      const ks = Object.keys(Sim.ITEMS).filter(k => Sim.has(S, k) && Sim.ITEMS[k].food); c.append(make('h2', 'Supper for ' + (S.flags.sent ? 'four' : S.flags.teo ? 'three' : S.flags.june ? 'two' : 'one')), make('p', ks.length ? 'Pick something for the table. After supper you sleep until morning.' : 'There is nothing in your bag to eat. You can still go to bed.'));
       slots(c, ks.map(k => slot(k, Sim.has(S, k), '', () => { after = () => Sim.supper(S, k); close(); }, 'Eat this'))); if (!ks.length) c.append(button('Go to bed hungry', () => { after = () => Sim.sleep(S); close(); })); c.append(button('Not yet', close));
     },
     end(c) {
-      const n = Sim.PLANTS.filter(p => !p.north && !S.seenPlants[p.id]).length; c.append(make('h2', 'Two'));
+      const n = Sim.PLANTS.filter(p => !p.north && !p.east && !S.seenPlants[p.id]).length; c.append(make('h2', 'Two'));
       ['They said there was nobody left inside. But the man at the window just corrected your soup.', 'June is already drawing him on the wall, with a ladle.', 'And somebody on your own street is keeping a mug of tea hot. It is in the garage, on the bench. You can see the steam.',
         'Still on this street: ' + (n ? n + (n > 1 ? ' strange plants' : ' strange plant') + ' to find, ' : '') + 'two bowls to cook, and the people out there you have not met properly.'].forEach(t => c.append(make('p', t))); c.append(button('Keep playing', close));
     },
     end2(c) {
       const k = Sim.KEEPS.filter(x => !(S.found || {})[x]).length; c.append(make('h2', 'Ask the doctor'));
-      ['Three people, one kettle, and a car that runs on flowers. It was a good supper.', 'Somewhere across the canal a window is blinking. And the doctor at the clinic wants to know what everybody eats.', 'This is as far as the story goes for now. Next comes the clinic, the canal and the train station.',
+      ['Three people, one kettle, and a car that runs on flowers. It was a good supper.', 'Somewhere across the canal a window is blinking. And the doctor at the clinic wants to know what everybody eats.', 'The canal is past the barrier at the east end of Market Street. That one is really bolted. Teo says he knows the idiot who did it.',
         (k ? 'Still out there: ' + k + (k > 1 ? ' things' : ' thing') + ' in people’s cars. ' : '') + 'The shopper, the busker, and whatever is asleep in the gold car would also like to meet you.'].forEach(t => c.append(make('p', t))); c.append(button('Keep playing', close));
+    },
+    end3(c) {
+      c.append(make('h2', 'Nine minutes'));
+      ['It was never gone. It was on the menu, every night, for sixty people, with noodles.', 'It wears off. But there is somebody across the water with a laboratory and a spoon, and there is somebody who draws her esses like that.', 'June has put the note under her pillow. She has asked for a bigger piece of chalk.',
+        'This is as far as the story goes for now. Next is the train station, and after that, the far gate.'].forEach(t => c.append(make('p', t))); c.append(button('Keep playing', close));
+    },
+    cards(c, o) {
+      c.append(make('h2', 'Eleven people who never got sick'), make('p', 'Six of the cards. What do they all share?')); const g = make('div', null, 'grid'); Sim.CARDS.forEach(([n, t]) => { const e = make('div', null, 'slot'); e.style.textAlign = 'left'; e.append(make('b', n), make('small', t)); g.append(e); }); c.append(g);
+      const say = make('p', o.said ? 'Mara: ' + o.said : ''); say.style.minHeight = '3em'; say.style.marginTop = '14px'; say.setAttribute('role', 'status'); c.append(say);
+      Sim.THEORIES.forEach(([t], i) => c.append(button(t, () => { const r = Sim.theory(S, i); if (r) { o.said = r; play('line'); const y = $('card').scrollTop; fillPanel(); $('card').scrollTop = y; } else close(); }))); c.append(button('Think about it', close));
+    },
+    lock(c, o) {
+      const d = o.d = o.d || [0, 0, 0]; c.append(make('h2', 'Three number wheels'), make('p', S.flags.sawBlink ? 'You wrote it down at the viewer: blink, blink, blink. Blink. Blink, blink.' : 'After dark, the window across the canal blinks. It blinks the same thing every time.')); const row = make('div'); row.style.cssText = 'display:flex;gap:14px;justify-content:center;margin:18px 0';
+      d.forEach((v, i) => { const b = button(String(v), () => { d[i] = (d[i] + 1) % 10; play('line'); fillPanel(); $('card').querySelectorAll('[data-wheel]')[i].focus(); }); b.dataset.wheel = i; b.setAttribute('aria-label', 'Wheel ' + (i + 1) + ', now ' + v); b.style.cssText = 'font:700 46px Georgia,serif;width:84px;height:104px;padding:0'; row.append(b); }); c.append(row, make('p', o.no ? 'It does not move.' : 'Press a wheel to turn it.'));
+      c.append(button('Pull', () => { if (Sim.unlock(S, d.join(''))) { play('got'); close(); } else { o.no = true; fillPanel(); } }), button('Leave it', close));
     }
   };
   const NOTES = {
     goals(c) { const ul = make('ul', null, 'todo'); let now = false; Sim.goals(S).forEach(g => { if (!g.done && now) return; const li = make('li', g.text, g.done ? 'done' : 'now'); if (!g.done) { now = true; li.append(make('small', g.hint)); } ul.append(li); }); c.append(ul); if (!now) c.append(make('p', 'That is everything for now. The street is yours.')); },
     plants(c) {
-      c.append(make('p', Object.keys(S.seenPlants).length + ' of ' + Sim.PLANTS.filter(p => !p.north || S.flags.north).length + ' found. None of these were here before everyone got sick. They grow back in two days.'));
-      slots(c, Sim.PLANTS.filter(p => !p.north || S.flags.north).map(p => { if (S.seenPlants[p.id]) return slot(p.id, 1, p.note); const e = make('div', null, 'slot'), q = make('div', '?'); q.style.cssText = 'font:54px/64px Georgia,serif;opacity:.4'; e.append(q, make('b', 'Not found yet'), make('small', 'Something grows ' + p.where + (p.night ? ', at night' : '') + '.')); return e; }));
+      c.append(make('p', Object.keys(S.seenPlants).length + ' of ' + Sim.PLANTS.filter(p => Sim.open(S, p)).length + ' found. None of these were here before everyone got sick. They grow back in two days.'));
+      slots(c, Sim.PLANTS.filter(p => Sim.open(S, p)).map(p => { if (S.seenPlants[p.id]) return slot(p.id, 1, p.note); const e = make('div', null, 'slot'), q = make('div', '?'); q.style.cssText = 'font:54px/64px Georgia,serif;opacity:.4'; e.append(q, make('b', 'Not found yet'), make('small', 'Something grows ' + p.where + (p.night ? ', at night' : '') + '.')); return e; }));
     },
     people(c) {
-      const f = make('div', null, 'folk'), NAMES = { rosa: 'Rosa, Route 9', wash: 'Walt', dog: 'Biscuit’s owner', owner: 'The cook at Last Bowl', usher: 'Desmond, head usher', shopper: 'The customer', busker: 'The one who plays' };
+      const f = make('div', null, 'folk'), NAMES = { rosa: 'Rosa, Route 9', wash: 'Walt', dog: 'Biscuit’s owner', owner: 'The cook at Last Bowl', usher: 'Desmond, head usher', shopper: 'The customer', busker: 'The one who plays', queue: 'Number 43', angler: 'The one who fishes' }; if (S.flags.cookTalk) NAMES.owner = 'Sam, who cooks';
       const add = (face, name, text) => { const d = make('div'), k = make('canvas'), q = k.getContext('2d'), p = make('p'); k.width = 300; k.height = 340; if (face) People.portrait(q, People.FACE[face]); else { q.fillStyle = '#b89aa4'; q.fillRect(0, 0, 300, 340); q.fillStyle = '#35203d88'; q.font = '160px Georgia'; q.textAlign = 'center'; q.fillText('?', 150, 225); } p.append(make('b', name), make('br'), text); d.append(k, p); f.append(d); };
-      add('you', 'You', 'Still here. Mostly on purpose.'); if (S.flags.june) add('june', 'June', 'Ten. Draws to mark which streets are hers. Likes peaches, keeps cans on strings, notices everything.'); if (S.flags.teoHeard) add(S.flags.teo ? 'teo' : 'teo0', S.flags.teo ? 'Teo' : 'A voice in the garage', S.flags.teo ? 'Mechanic. Thirties, gentle, easily startled. Will fix anything that stands still. Do not touch the kettle.' : 'Calls himself Teo. Wants brakes, wiring and hope, in that order.');
+      add('you', 'You', 'Still here. Mostly on purpose.'); if (S.flags.june) add('june', 'June', 'Ten. Draws to mark which streets are hers. Likes peaches, keeps cans on strings, notices everything.'); if (S.flags.teoHeard) add(S.flags.teo ? 'teo' : 'teo0', S.flags.teo ? 'Teo' : 'A voice in the garage', S.flags.teo ? 'Mechanic. Thirties, gentle, easily startled. Will fix anything that stands still. Do not touch the kettle.' : 'Calls himself Teo. Wants brakes, wiring and hope, in that order.'); if (S.flags.maraMet) add('mara', 'Mara', 'The doctor. Forties, tired, very funny when she forgets to be sensible. One of the eleven. Has not sat down since the summer.'); if (S.flags.reply) add(null, 'Imre, fourth floor', 'Blinks a desk lamp. Washes up. Nine minutes.');
       Sim.LOST.forEach(l => { const k = S.seenLost[l.id]; if (!k) return; const known = k > 1 && NAMES[l.id]; add(known ? l.id : l.id === 'rosa' ? 'rosa0' : null, known || l.title, l.watched + (known && l.calmed ? ' ' + l.calmed : '')); }); c.append(f);
-      if (Object.keys(S.seenLost).length < Sim.LOST.filter(l => !l.north || S.flags.north).length) c.append(make('p', '\nWatch one of the lost from a distance for a few seconds and you will write down what you see.'));
+      if (Object.keys(S.seenLost).length < Sim.LOST.filter(l => Sim.open(S, l)).length) c.append(make('p', '\nWatch one of the lost from a distance for a few seconds and you will write down what you see.'));
     }
   };
   NOTES.finds = c => { const f = S.found || {}, n = Sim.KEEPS.filter(k => f[k]).length; c.append(make('p', n + ' of ' + Sim.KEEPS.length + ' found. Nearly every parked car has something in it. What you find goes on the shelf above your bed.')); slots(c, Sim.KEEPS.map(k => { if (f[k]) return slot(k, 1, Sim.ITEMS[k].tip); const e = make('div', null, 'slot'), q = make('div', '?'); q.style.cssText = 'font:54px/64px Georgia,serif;opacity:.4'; e.append(q, make('b', 'Not found yet')); return e; })); };
